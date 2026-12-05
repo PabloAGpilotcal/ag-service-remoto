@@ -22,8 +22,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* Portada */
 .hero{position:relative;overflow:hidden;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,14px) 0;border-bottom:1px solid var(--border)}
-.hero-img{position:absolute;inset:0;background:#050b08 url(../img/portada.jpg) right -20px center/auto 135% no-repeat}
-.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#050b08 30%,rgba(5,11,8,.2) 65%,rgba(5,11,8,0)),linear-gradient(0deg,rgba(10,15,12,.9),transparent 40%)}
+.hero-img{position:absolute;inset:0;background:#050b08}
+.hero-img::before{content:"";position:absolute;top:0;bottom:0;right:0;width:64%;background:url(../img/portada-foto.jpg) 50% 12%/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%);mask-image:linear-gradient(90deg,transparent,#000 42%)}
+.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,15,12,.92),transparent 40%)}
 .hero-in{position:relative;max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;min-height:230px;padding-top:8px}
 .marca{display:flex;gap:14px;align-items:center}
 .marca img{width:58px;height:58px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
@@ -87,7 +88,7 @@ input[type=date]{color-scheme:dark}
   .rows .r{grid-template-columns:1fr 70px 36px}.rows .r textarea{grid-column:1/-1;grid-row:2}
   .rows.rep .r{grid-template-columns:60px 1fr 36px}.rows.rep .r input:nth-child(3){grid-column:1/-1;grid-row:2}
   .coord{grid-template-columns:70px 1fr 36px}.coord input:nth-child(3),.coord input:nth-child(4){grid-column:1/-1}.coord.cab{display:none}
-  .hero-in{min-height:150px}.hero-img{background-size:auto 120%;background-position:right -150px center}.hero-img::after{background:linear-gradient(90deg,rgba(5,11,8,.95) 20%,rgba(5,11,8,.25) 80%),linear-gradient(0deg,rgba(10,15,12,.9),transparent 45%)}.marca img{width:46px;height:46px}
+  .hero-in{min-height:150px}.hero-img::before{width:100%;background-position:60% 40%;-webkit-mask-image:none;mask-image:none}.hero-img::after{background:linear-gradient(90deg,rgba(5,11,8,.9) 15%,rgba(5,11,8,.35) 85%),linear-gradient(0deg,rgba(10,15,12,.92),transparent 45%)}.marca img{width:46px;height:46px}
 }
 .acciones{position:fixed;left:0;right:0;bottom:0;background:rgba(10,15,12,.94);backdrop-filter:blur(8px);border-top:1px solid var(--border);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));z-index:5}
 .acciones .in{max-width:1100px;margin:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
