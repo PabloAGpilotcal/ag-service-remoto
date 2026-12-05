@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -782,6 +782,42 @@ $('#eShare').addEventListener('click', async () => {
 });
 
 /* ---------- Copia de seguridad ---------- */
+/* Importar directo el Excel de Equipo exportado de Operations Center */
+function cargarScript(src) { return new Promise((res, rej) => { if (window.XLSX) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej({ msg: 'No se pudo cargar el lector de Excel. Probá con internet.' }); document.head.appendChild(sc); }); }
+async function desdeExcelOC(f) {
+  await cargarScript('vendor/xlsx.full.min.js');
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+  const hoja = wb.Sheets['Máquinas'] || wb.Sheets[wb.SheetNames[0]];
+  const filas = XLSX.utils.sheet_to_json(hoja, { defval: '', raw: false });
+  if (!filas.length || !('Nombre de organización' in filas[0]) || !('Número de serie' in filas[0])) throw { msg: 'Ese Excel no es el de Equipo de Operations Center.' };
+  const c = v => { v = String(v ?? '').trim(); return v === '---' ? '' : v; };
+  const emp = {};
+  const he = wb.Sheets['Emparejamientos'];
+  if (he) for (const r of XLSX.utils.sheet_to_json(he, { defval: '', raw: false })) {
+    const sn = c(r['Número de serie de emparejamiento']); if (!sn) continue;
+    let t = [c(r['Tipo']), c(r['Modelo'])].filter(Boolean).join(' '); const sw = c(r['Versión de software']); if (sw) t += ' (sw ' + sw + ')';
+    (emp[sn] = emp[sn] || []); if (t && !emp[sn].includes(t)) emp[sn].push(t);
+  }
+  const tipos = { 'Otra': '', 'Cosechadora de caña de azúcar': 'Cosechadora de caña', 'Cosechadora de forraje': 'Picadora' };
+  const titulo = t => t.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+  const ahora = new Date().toISOString(), cli = {};
+  for (const r of filas) {
+    const oid = c(r['Identificador de organización']); if (!oid) continue;
+    const k = 'oc-' + oid;
+    if (!cli[k]) cli[k] = { id: k, nombre: c(r['Nombre de organización']), contacto: '', telefono: '', ubicacion: titulo(c(r['Ciudad de la organización'])), orgId: oid, maquinas: [], origen: 'Operations Center', actualizado: ahora, _vistos: {} };
+    const serie = c(r['Número de serie']).replace(/^\*+|\*+$/g, ''), alias = c(r['Alías']).replace(/^\*+|\*+$/g, '');
+    const clave = (serie || alias || c(r['Modelo'])).toUpperCase(); if (cli[k]._vistos[clave]) continue; cli[k]._vistos[clave] = 1;
+    const marca = c(r['Marca']), tipo = c(r['Tipo']);
+    cli[k].maquinas.push({ tipo: tipo in tipos ? tipos[tipo] : tipo, marca: marca === 'JOHN DEERE' ? 'John Deere' : titulo(marca), modelo: c(r['Modelo']), anio: c(r['Año']), serieChasis: serie, serieMotor: '', horasMotor: '',
+      alias: alias && alias !== serie ? alias : '', conectividad: [c(r['Tipo de conectividad']), c(r['Estado de conexión'])].filter(Boolean).join(' · '), emparejados: (emp[c(r['Número de serie'])] || []).slice(0, 4).join('; ') });
+  }
+  const clientes = Object.values(cli).map(x => { delete x._vistos; return x; });
+  // Conservar contacto, teléfono y horas ya cargados a mano
+  const previos = new Map(STORE.todos('clientes').map(x => [x.id, x]));
+  clientes.forEach(x => { const p = previos.get(x.id); if (!p) return; ['contacto', 'telefono'].forEach(k => { if (p[k]) x[k] = p[k]; }); (p.maquinas || []).forEach(pm => { const m = x.maquinas.find(m => m.serieChasis && m.serieChasis === pm.serieChasis); if (m) { if (pm.horasMotor) m.horasMotor = pm.horasMotor; if (pm.serieMotor) m.serieMotor = pm.serieMotor; } }); });
+  return { app: 'planillas-servicio', version: 1, exportado: ahora, clientes, coordinadores: [], planillas: [], config: [] };
+}
+
 $('#bkExp').addEventListener('click', async () => {
   const data = { app: 'planillas-servicio', version: 1, exportado: new Date().toISOString(), clientes: STORE.todos('clientes'), coordinadores: STORE.todos('coordinadores'), planillas: STORE.todos('planillas'), config: STORE.todos('config') };
   await DESCARGAS.save({ filename: 'Copia_Planillas_' + hoy() + '.json', data: new Blob([JSON.stringify(data)], { type: 'application/json' }) });
@@ -789,7 +825,15 @@ $('#bkExp').addEventListener('click', async () => {
 });
 $('#bkImp').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-  let data; try { data = JSON.parse(await f.text()); } catch (x) { toast('El archivo no es una copia válida.'); return; }
+  let data;
+  const cab = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+  if (cab[0] === 0x50 && cab[1] === 0x4B) {
+    // Excel exportado de Operations Center (Configuración → Equipo → Exportar)
+    $('#bkEstado').textContent = 'Leyendo el Excel de Operations Center…';
+    try { data = await desdeExcelOC(f); } catch (x) { $('#bkEstado').textContent = ''; toast(x && x.msg ? x.msg : 'No pude leer ese Excel.'); return; }
+  } else {
+    try { data = JSON.parse((await f.text()).replace(/^\uFEFF/, '')); } catch (x) { $('#bkEstado').textContent = '“' + f.name + '” no es una copia de la app ni un Excel de Operations Center.'; toast('Ese archivo no sirve para importar.'); return; }
+  }
   if (!data || data.app !== 'planillas-servicio') { toast('El archivo no es una copia de esta app.'); return; }
   let n = 0;
   for (const col of ['clientes', 'coordinadores', 'planillas', 'config']) {
