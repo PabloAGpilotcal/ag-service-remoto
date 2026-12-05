@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2.3.0">
+<link rel="stylesheet" href="css/style.css?v=2.4.0">
 </head>
 <body>
 <div class="fondos" aria-hidden="true"><div class="fondo" id="fondoA"></div><div class="fondo" id="fondoB"></div><div class="velo"></div></div>
@@ -56,7 +56,6 @@
       <label class="f" id="dHorasBox" hidden style="flex-direction:row;align-items:center;gap:6px"><span class="hint" style="margin:0">Horas</span><input id="dHoras" inputmode="decimal" placeholder="ej. 2" style="width:80px"></label>
       <button class="btn pri" id="btnIA">Mejorar y pasar a la planilla</button>
       <button class="btn" id="btnDeshacer" hidden>Deshacer</button>
-      <button class="btn sm" id="btnNuevo">Empezar de cero</button>
     </div>
     <p class="estado" id="estadoIA"></p>
   </div>
@@ -109,6 +108,7 @@
 <div class="acciones" id="acciones">
   <div class="in">
     <span class="info" id="accInfo">Sin guardar</span>
+    <button class="btn reiniciar" id="btnNuevo" title="Borra lo que no guardaste y deja la planilla en blanco">Reiniciar</button>
     <button class="btn" id="btnGuardar">Guardar</button>
     <button class="btn acc" id="btnPDF">PDF</button>
     <button class="btn pri" id="btnEnviar">Enviar al coordinador</button>
@@ -130,9 +130,9 @@
 <div class="modal" id="mConf" hidden><div class="box"><h2 id="cfT"></h2><p id="cfX"></p><div class="bar"><button class="btn pri" id="cfSi">Sí</button><button class="btn" id="cfNo">Cancelar</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="vendor/jspdf.umd.min.js?v=2.3.0"></script>
-<script src="js/membrete.js?v=2.3.0"></script>
-<script src="js/pdfgen.js?v=2.3.0"></script>
-<script src="js/app.js?v=2.3.0"></script>
+<script src="vendor/jspdf.umd.min.js?v=2.4.0"></script>
+<script src="js/membrete.js?v=2.4.0"></script>
+<script src="js/pdfgen.js?v=2.4.0"></script>
+<script src="js/app.js?v=2.4.0"></script>
 </body>
 </html>

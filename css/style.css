@@ -157,3 +157,5 @@ td .seg{flex-wrap:wrap}
 .maq b{font-size:15px}.maq span{font-size:13px;color:var(--y)}.maq small{font-size:12.5px;color:var(--mut)}
 .maq:hover{border-color:var(--y)}
 .maq.sel{border-color:var(--g);background:#1f3324;box-shadow:inset 0 0 0 1px var(--g)}
+.btn.reiniciar{background:transparent;border-color:#8a3b36;color:#ff8f87}
+.btn.reiniciar:hover{background:rgba(255,90,82,.12)}

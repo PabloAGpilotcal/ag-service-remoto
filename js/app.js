@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -591,9 +591,23 @@ async function upsertCliente(e) {
   await (c ? DB.collection('clientes').doc(c.id) : DB.collection('clientes').doc()).set(body).catch(() => {});
 }
 $('#btnGuardar').addEventListener('click', () => guardar(ed()));
+function planillaVacia(e) {
+  const base = nuevo(e.tipo).d;
+  const limpio = d => JSON.stringify(Object.keys(d).sort().filter(k => !esVacio(d[k]) && !['fecha', 'fechaIngreso', 'fechaSalida', 'responsable', 'tecnicoTrabajo', 'tecnico'].includes(k)).map(k => [k, d[k]]));
+  return !String(e.dictado || '').trim() && limpio(e.d) === limpio(base);
+}
 $('#btnNuevo').addEventListener('click', async () => {
-  if (!ed().guardado && (ed().dictado || camposFaltantes().length < ESQ[vista].reduce((a, s) => a + s.f.filter(f => f.req).length, 0)) && !(await confirmar('¿Empezar de cero?', 'Hay datos sin guardar en esta planilla. Se van a borrar.'))) return;
-  ED[vista] = nuevo(vista); guardarBorrador(); renderForm();
+  const e = ed(), nombre = vista === 'preorden' ? 'pre-orden' : 'descripción de tareas';
+  if (!planillaVacia(e)) {
+    const ok = e.guardado
+      ? await confirmar('Reiniciar la planilla', `Esta ${nombre} ya está guardada en el Historial y no se pierde. Se limpia la pantalla para empezar una nueva.`)
+      : await confirmar('Reiniciar la planilla', `Se borran todos los datos de esta ${nombre} que no guardaste. Lo que está en el Historial no se toca.`);
+    if (!ok) return;
+  }
+  if (DICT && $('#btnMic').classList.contains('on')) await DICT.stop().catch(() => {});
+  ED[vista] = nuevo(vista); deshacer = null; guardarBorrador();
+  $('#dictado').value = ''; $('#parcial').textContent = ''; $('#estadoIA').textContent = '';
+  renderForm(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Planilla nueva, en blanco.');
 });
 
 /* ---------- Enviar ---------- */
