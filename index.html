@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AG SERVICE REMOTO · Planillas de Servicio</title>
+<meta name="description" content="Pre-órdenes de reparación y descripciones de tareas por dictado, para el soporte remoto de Sala.">
+<meta name="theme-color" content="#0a0f0c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AG SERVICE">
+<meta property="og:title" content="AG SERVICE REMOTO">
+<meta property="og:description" content="Pre-órdenes y descripciones de tareas por dictado.">
+<meta property="og:image" content="img/og-portada.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="fondos" aria-hidden="true"><div class="fondo" id="fondoA"></div><div class="fondo" id="fondoB"></div><div class="velo"></div></div>
+
+<header class="hero">
+  <div class="hero-img"></div>
+  <div class="hero-in">
+    <div class="marca"><img src="img/icon-192.png" alt=""><div><h1>AG SERVICE <span>REMOTO</span></h1><p>Planillas de servicio · Soporte remoto Sala</p></div></div>
+    <div class="hero-der">
+      <label class="tec">Técnico <select id="selTec"></select></label>
+      <button class="btn sm acc" id="btnInstalar" hidden>Instalar app</button>
+    </div>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-v="preorden" aria-selected="true">Pre-orden</button>
+    <button role="tab" data-v="tareas">Descripción de tareas</button>
+    <button role="tab" data-v="historial">Historial</button>
+    <button role="tab" data-v="clientes">Clientes</button>
+    <button role="tab" data-v="ajustes">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+<div id="aviso" class="banner" hidden></div>
+
+<section id="v-editor">
+  <div class="card dict">
+    <h2 id="edTitulo">Nueva pre-orden de reparación</h2>
+    <p class="hint" id="edAyuda"></p>
+    <textarea id="dictado" placeholder="Dictá o escribí lo que pasó…"></textarea>
+    <div class="parcial" id="parcial"></div>
+    <div class="bar">
+      <button class="btn mic" id="btnMic" hidden><span class="dot"></span><span>Dictar</span></button>
+      <button class="btn pri" id="btnIA">Completar planilla</button>
+      <button class="btn" id="btnPulir" hidden>Pulir redacción</button>
+      <button class="btn sm" id="btnNuevo">Empezar de cero</button>
+      <span class="estado" id="estadoIA"></span>
+    </div>
+  </div>
+  <div class="card revision" id="revision" hidden>
+    <h3>Revisión antes de enviar</h3>
+    <div id="revFaltan"></div>
+    <div id="revSug"></div>
+  </div>
+  <div id="formulario"></div>
+</section>
+
+<section id="v-historial" hidden>
+  <div class="resumen" id="kpis"></div>
+  <div class="filtros">
+    <input id="hBuscar" type="search" placeholder="Buscar cliente, modelo, serie, N° OS…">
+    <select id="hTipo"><option value="">Todas</option><option value="preorden">Pre-órdenes</option><option value="tareas">Descripciones de tareas</option></select>
+    <select id="hTec"><option value="">Todos los técnicos</option></select>
+  </div>
+  <table class="stack"><thead><tr><th>Fecha</th><th>Planilla</th><th>Cliente</th><th>Máquina</th><th>Técnico</th><th>Estado</th><th></th></tr></thead><tbody id="hBody"></tbody></table>
+</section>
+
+<section id="v-clientes" hidden>
+  <div class="filtros"><input id="cBuscar" type="search" placeholder="Buscar cliente o número de serie…"><button class="btn pri" id="cNuevo">Nuevo cliente</button></div>
+  <div id="cEdit"></div>
+  <table class="stack"><thead><tr><th>Cliente</th><th>Contacto</th><th>Ubicación</th><th>Máquinas</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
+</section>
+
+<section id="v-ajustes" hidden>
+  <div class="card">
+    <h2>Inteligencia artificial</h2>
+    <p class="hint">Pegá tu clave de API de Anthropic (console.anthropic.com → API Keys). Queda guardada solo en este equipo.</p>
+    <div class="grid">
+      <div class="f full"><label for="apiKey">Clave de API</label><div class="fila"><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"><button class="btn sm" id="apiVer" type="button">Ver</button></div></div>
+      <div class="f"><label for="apiModelo">Modelo</label><input id="apiModelo" list="modelos"><datalist id="modelos"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="claude-opus-5-5"></datalist><span class="hint">Sonnet: buen equilibrio. Haiku: más rápido y barato.</span></div>
+    </div>
+    <div class="bar"><button class="btn pri" id="apiSave">Guardar</button><button class="btn" id="apiTest">Probar conexión</button><span class="estado" id="apiEstado"></span></div>
+  </div>
+  <div class="card">
+    <h2>Coordinadores por sucursal</h2>
+    <p class="hint">A quién se le manda cada planilla. Teléfono con código de país, por ejemplo +54 9 351 555-1234.</p>
+    <div id="coordRows"></div>
+    <div class="bar"><button class="btn" id="coordAdd">Agregar sucursal</button><button class="btn pri" id="coordSave">Guardar coordinadores</button></div>
+  </div>
+  <div class="card">
+    <h2>Técnicos remotos</h2>
+    <p class="hint">Aparecen arriba y se usan como responsable y en la firma.</p>
+    <div class="f full"><label for="tecLista">Un nombre por línea</label><textarea id="tecLista"></textarea></div>
+    <div class="bar"><button class="btn pri" id="tecSave">Guardar técnicos</button></div>
+  </div>
+  <div class="card">
+    <h2>Copia de seguridad</h2>
+    <p class="hint">Los datos se guardan solo en este equipo. Exportá una copia para pasarla a otro equipo (celu, PC o Mauricio) o para no perder nada si cambiás de teléfono. Al importar, se suman a lo que ya hay.</p>
+    <div class="bar"><button class="btn pri" id="bkExp">Exportar copia</button><label class="btn" for="bkImp">Importar copia</label><input type="file" id="bkImp" accept=".json,application/json" hidden><span class="estado" id="bkEstado"></span></div>
+  </div>
+  <p class="hint ver" id="version"></p>
+</section>
+</main>
+
+<div class="acciones" id="acciones">
+  <div class="in">
+    <span class="info" id="accInfo">Sin guardar</span>
+    <button class="btn" id="btnGuardar">Guardar</button>
+    <button class="btn acc" id="btnPDF">PDF</button>
+    <button class="btn pri" id="btnEnviar">Enviar al coordinador</button>
+  </div>
+</div>
+
+<div class="modal" id="mEnviar" hidden><div class="box">
+  <h2>Enviar al coordinador</h2>
+  <div class="f"><label for="eSuc">Sucursal</label><select id="eSuc"></select></div>
+  <p class="hint" id="eCoord"></p>
+  <div class="f full"><label for="eMsj">Mensaje</label><textarea id="eMsj" style="min-height:130px"></textarea></div>
+  <div id="eCompartir" class="paso" hidden><b>1</b><div>Tocá <b>Compartir PDF</b>, elegí WhatsApp y el chat del coordinador. El mensaje se copia solo para que lo pegues si no aparece.<br><button class="btn pri" id="eShare">Compartir PDF</button></div></div>
+  <div id="eManual">
+    <div class="paso"><b>1</b><div>Descargá el PDF. <button class="btn acc sm" id="eDesc">Descargar PDF</button><div class="hint" id="eDescOk"></div></div></div>
+    <div class="paso"><b>2</b><div>Abrí el chat del coordinador y adjuntá el PDF con el clip.<br><a class="wa" id="eWa" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a><div class="hint" id="eTel"></div></div></div>
+  </div>
+  <div class="bar"><button class="btn pri" id="eListo">Marcar como enviada</button><button class="btn" id="eCerrar">Cerrar</button></div>
+</div></div>
+<div class="modal" id="mConf" hidden><div class="box"><h2 id="cfT"></h2><p id="cfX"></p><div class="bar"><button class="btn pri" id="cfSi">Sí</button><button class="btn" id="cfNo">Cancelar</button></div></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/membrete.js"></script>
+<script src="js/pdfgen.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
