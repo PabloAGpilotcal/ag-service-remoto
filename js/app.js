@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.2.1';
+const VERSION = '2.3.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +148,7 @@ const ESQ = {
       { k: 'tipoFalla', l: '¿Qué tipo de falla es?', type: 'seg', ops: ['INTERMITENTE', 'PERMANENTE'] },
       { k: 'primeraVez', l: '¿1° vez que ocurre?', type: 'seg', ops: SINO }, { k: 'prueba', l: '¿Se realizó alguna prueba?' } ] },
     { t: 'Relevamiento del lugar (visita a campo)', f: [
-      { k: 'ubicacion', l: '¿Dónde se encuentra?' }, { k: 'electricidad', l: '¿Tiene electricidad o instalaciones?' } ] },
+      { k: 'ubicacion', l: '¿Dónde se encuentra?' }, { k: 'km', l: 'Distancia (km)', h: 'Km hasta la máquina, para que el coordinador presupueste el traslado', num: 1 }, { k: 'electricidad', l: '¿Tiene electricidad o instalaciones?' } ] },
     { t: 'Posventa proactiva', f: [
       { k: 'monitoreo', l: '¿Tiene paquete de monitoreo?', type: 'seg', ops: SINO }, { k: 'ultimoService', l: '¿Se le realizó el último service?' },
       { k: 'componentesActualizados', l: '¿Se actualizaron componentes últimamente?', type: 'seg', ops: SINO },
@@ -192,7 +192,7 @@ function campo(f, d) {
   if (f.type === 'seg') inner = `<div class="seg" data-k="${f.k}">${f.ops.map(o => `<button type="button" data-o="${o}" aria-pressed="${v === o}">${o}</button>`).join('')}</div>`;
   else if (f.type === 'area') inner = `<textarea id="f_${f.k}" data-k="${f.k}">${esc(v)}</textarea>`;
   else if (f.type === 'rows' || f.type === 'rep') inner = `<div class="rows${f.type === 'rep' ? ' rep' : ''}" data-rows="${f.k}"></div><div class="bar"><button class="btn sm" type="button" data-add="${f.k}">Agregar renglón</button></div>`;
-  else inner = `<input id="f_${f.k}" data-k="${f.k}" type="${f.type === 'date' ? 'date' : 'text'}" value="${esc(v)}" ${f.cli ? 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sugCli" placeholder="Escribí nombre, apellido, localidad o N° de serie"' : ''} ${f.list ? `list="${f.list}"` : ''}>`;
+  else inner = `<input id="f_${f.k}" data-k="${f.k}" type="${f.type === 'date' ? 'date' : 'text'}"${f.num ? ' inputmode="decimal"' : ''} value="${esc(v)}" ${f.cli ? 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sugCli" placeholder="Escribí nombre, apellido, localidad o N° de serie"' : ''} ${f.list ? `list="${f.list}"` : ''}>`;
   let extra = '';
   if (f.cli) extra = `<div class="sugcli" id="sugCli" role="listbox" hidden></div><div id="maqChips"></div>`;
   if (f.sug) extra = `<div class="bar"><button class="btn sm" type="button" id="btnMant">Elegir de la lista</button></div><div class="sugs" id="mantSug"></div>`;
@@ -599,7 +599,7 @@ $('#btnNuevo').addEventListener('click', async () => {
 /* ---------- Enviar ---------- */
 function mensajeWA(e, coord) {
   const d = e.d, hola = 'Hola' + (coord && coord.nombre ? ' ' + coord.nombre.split(' ')[0] : '') + ', ';
-  if (e.tipo === 'preorden') return hola + `te paso la Pre Orden de Reparación de ${d.razonSocial || '(cliente)'} – ${[d.modelo, d.serie].filter(Boolean).join(' N° serie ')}${d.horasMotor ? ', ' + d.horasMotor + ' hs de motor' : ''}.\nMáquina parada: ${d.maquinaParada || 'sin dato'}.${d.ubicacion ? '\nUbicación: ' + d.ubicacion + '.' : ''}${d.horasPresupuesto ? '\nHoras a presupuestar: ' + d.horasPresupuesto + '.' : ''}\nTe adjunto el PDF para que coordines técnico y turno.\nGracias, ${d.responsable || tecnico}.`;
+  if (e.tipo === 'preorden') return hola + `te paso la Pre Orden de Reparación de ${d.razonSocial || '(cliente)'} – ${[d.modelo, d.serie].filter(Boolean).join(' N° serie ')}${d.horasMotor ? ', ' + d.horasMotor + ' hs de motor' : ''}.\nMáquina parada: ${d.maquinaParada || 'sin dato'}.${d.ubicacion || d.km ? '\nUbicación: ' + [d.ubicacion, d.km ? d.km.replace(/\s*km\s*$/i, '') + ' km' : ''].filter(Boolean).join(' – ') + '.' : ''}${d.horasPresupuesto ? '\nHoras a presupuestar: ' + d.horasPresupuesto + '.' : ''}\nTe adjunto el PDF para que coordines técnico y turno.\nGracias, ${d.responsable || tecnico}.`;
   const h = horasTotales(d);
   return hola + `te paso la Descripción de Tareas del servicio${/remot/i.test(JSON.stringify(d.tareas || [])) ? ' remoto' : ''} a ${d.cliente || '(cliente)'} – ${[d.modelo, d.serieChasis].filter(Boolean).join(' N° serie ')}, del ${PDFGEN.fmtFecha(d.fechaIngreso)}${h ? ', ' + String(h).replace('.', ',') + ' hs' : ''}${d.nroOS ? ' (OS ' + d.nroOS + ')' : ''}, para facturar al cliente.\nTe adjunto el PDF.\nGracias, ${d.tecnico || tecnico}.`;
 }
