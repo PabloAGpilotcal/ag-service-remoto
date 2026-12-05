@@ -1,6 +1,6 @@
 // AG SERVICE REMOTO — service worker
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'ag-service-remoto-v8';
+const CACHE_VERSION = 'ag-service-remoto-v9';
 
 const APP_SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
@@ -25,9 +25,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+  // Los archivos con ?v= se piden siempre a la red primero (ver index.html)
   if (/\.(png|jpg|jpeg|svg|webp)$/i.test(req.url)) {
     event.respondWith(caches.match(req).then((c) => c || fetch(req).then((r) => { const cl = r.clone(); caches.open(CACHE_VERSION).then((ca) => ca.put(req, cl)); return r; })));
     return;
   }
-  event.respondWith(fetch(req).then((r) => { const cl = r.clone(); caches.open(CACHE_VERSION).then((ca) => ca.put(req, cl)); return r; }).catch(() => caches.match(req)));
+  event.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => { const cl = r.clone(); caches.open(CACHE_VERSION).then((ca) => ca.put(req, cl)); return r; }).catch(() => caches.match(req)));
 });

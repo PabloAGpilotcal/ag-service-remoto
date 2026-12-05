@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
