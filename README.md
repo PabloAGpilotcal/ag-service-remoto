@@ -11,9 +11,9 @@ Genera el PDF con el formato oficial y lo comparte al coordinador de cada sucurs
 
 ## Cómo funciona
 - **Dictado:** micrófono del navegador (Chrome / Android / Edge).
-- **IA:** completa la planilla a partir del dictado usando la API de Anthropic. Cada usuario pega su clave en *Ajustes*; queda guardada solo en su equipo y **nunca** se sube a este repositorio.
+- **Mejorar texto:** pasa lo dictado a lenguaje técnico (un paso por renglón, términos John Deere bien escritos). Funciona sin internet y sin costo.
 - **Datos:** clientes, máquinas, coordinadores e historial se guardan en el equipo (IndexedDB). Para pasarlos a otro equipo: *Ajustes → Exportar copia* / *Importar copia*.
-- **Sin internet:** todo funciona salvo la IA y el dictado.
+- **Sin internet:** todo funciona salvo el dictado por voz.
 
 ## Fondos
 Las imágenes de `img/` (`portada.jpg`, `fondo-*.jpg`) se pueden reemplazar por fotos propias con el mismo nombre. Después subí `CACHE_VERSION` en `service-worker.js`.

@@ -138,3 +138,8 @@ td .seg{flex-wrap:wrap}
 #rapidas .chip{border-style:solid}
 .dict textarea{min-height:70px}
 @media(max-width:600px){.msg{max-width:92%}.chat{max-height:50vh}}
+.sugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 16px}
+.sugs .hint,.sugs .bar{grid-column:1/-1}
+.f .sugs label{flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--text);font-weight:500;padding:8px 0;cursor:pointer}
+.f .sugs input{margin:0}
+#destino{margin:6px 0 10px}

@@ -46,21 +46,19 @@
 
 <section id="v-editor">
   <div class="card dict">
-    <div class="dict-cab">
-      <div><h2 id="edTitulo">Nueva pre-orden de reparación</h2><p class="hint" id="edAyuda"></p></div>
-      <div class="toggles"><label class="sw"><input type="checkbox" id="optVoz"><span>Que me hable</span></label><label class="sw"><input type="checkbox" id="optManos"><span>Manos libres</span></label></div>
-    </div>
-    <div class="chat" id="chat" aria-live="polite"></div>
-    <div class="chips" id="rapidas"></div>
-    <textarea id="dictado" placeholder="Respondé hablando o escribiendo… (Enter para enviar)"></textarea>
+    <h2 id="edTitulo">Nueva pre-orden de reparación</h2>
+    <p class="hint" id="edAyuda"></p>
+    <div class="seg" id="destino"></div>
+    <textarea id="dictado" placeholder="Tocá Dictar y hablá, o escribí…"></textarea>
     <div class="parcial" id="parcial"></div>
     <div class="bar">
       <button class="btn mic" id="btnMic" hidden><span class="dot"></span><span>Dictar</span></button>
-      <button class="btn pri" id="btnIA">Enviar</button>
-      <button class="btn" id="btnPulir" hidden>Pulir redacción</button>
+      <label class="f" id="dHorasBox" hidden style="flex-direction:row;align-items:center;gap:6px"><span class="hint" style="margin:0">Horas</span><input id="dHoras" inputmode="decimal" placeholder="ej. 2" style="width:80px"></label>
+      <button class="btn pri" id="btnIA">Mejorar y pasar a la planilla</button>
+      <button class="btn" id="btnDeshacer" hidden>Deshacer</button>
       <button class="btn sm" id="btnNuevo">Empezar de cero</button>
-      <span class="estado" id="estadoIA"></span>
     </div>
+    <p class="estado" id="estadoIA"></p>
   </div>
   <div class="card revision" id="revision" hidden>
     <h3>Revisión antes de enviar</h3>
@@ -87,15 +85,6 @@
 </section>
 
 <section id="v-ajustes" hidden>
-  <div class="card">
-    <h2>Inteligencia artificial</h2>
-    <p class="hint">Pegá tu clave de API de Anthropic (console.anthropic.com → API Keys). Queda guardada solo en este equipo.</p>
-    <div class="grid">
-      <div class="f full"><label for="apiKey">Clave de API</label><div class="fila"><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"><button class="btn sm" id="apiVer" type="button">Ver</button></div></div>
-      <div class="f"><label for="apiModelo">Modelo</label><input id="apiModelo" list="modelos"><datalist id="modelos"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="claude-opus-5-5"></datalist><span class="hint">Sonnet: buen equilibrio. Haiku: más rápido y barato.</span></div>
-    </div>
-    <div class="bar"><button class="btn pri" id="apiSave">Guardar</button><button class="btn" id="apiTest">Probar conexión</button><span class="estado" id="apiEstado"></span></div>
-  </div>
   <div class="card">
     <h2>Coordinadores por sucursal</h2>
     <p class="hint">A quién se le manda cada planilla. Teléfono con código de país, por ejemplo +54 9 351 555-1234.</p>
