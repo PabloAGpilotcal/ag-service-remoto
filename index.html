@@ -46,13 +46,17 @@
 
 <section id="v-editor">
   <div class="card dict">
-    <h2 id="edTitulo">Nueva pre-orden de reparación</h2>
-    <p class="hint" id="edAyuda"></p>
-    <textarea id="dictado" placeholder="Dictá o escribí lo que pasó…"></textarea>
+    <div class="dict-cab">
+      <div><h2 id="edTitulo">Nueva pre-orden de reparación</h2><p class="hint" id="edAyuda"></p></div>
+      <div class="toggles"><label class="sw"><input type="checkbox" id="optVoz"><span>Que me hable</span></label><label class="sw"><input type="checkbox" id="optManos"><span>Manos libres</span></label></div>
+    </div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="chips" id="rapidas"></div>
+    <textarea id="dictado" placeholder="Respondé hablando o escribiendo… (Enter para enviar)"></textarea>
     <div class="parcial" id="parcial"></div>
     <div class="bar">
       <button class="btn mic" id="btnMic" hidden><span class="dot"></span><span>Dictar</span></button>
-      <button class="btn pri" id="btnIA">Completar planilla</button>
+      <button class="btn pri" id="btnIA">Enviar</button>
       <button class="btn" id="btnPulir" hidden>Pulir redacción</button>
       <button class="btn sm" id="btnNuevo">Empezar de cero</button>
       <span class="estado" id="estadoIA"></span>

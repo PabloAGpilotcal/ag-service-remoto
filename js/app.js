@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -225,16 +225,14 @@ const esVacio = v => v == null || (Array.isArray(v) ? !v.some(r => r && String(r
 function renderForm() {
   const e = ed();
   $('#edTitulo').textContent = (e.id ? 'Editando: ' : 'Nueva ') + (vista === 'preorden' ? 'pre-orden de reparación' : 'descripción de tareas');
-  $('#edAyuda').textContent = vista === 'preorden'
-    ? 'Contá lo que te pidió el cliente: quién es, qué máquina, qué le pasa, si está parada, dónde está. Después revisá y corregí lo que haga falta.'
-    : 'Contá qué hiciste: cliente, máquina, fecha, cuánto tardaste y cada paso del trabajo. La redacción se prolija sola.';
+  $('#edAyuda').textContent = 'Te voy preguntando de a un dato. También podés contarme todo de una vez.';
   $('#btnPulir').hidden = vista !== 'tareas';
   $('#dictado').value = e.dictado || '';
   $('#formulario').innerHTML = ESQ[vista].map(s => `<div class="card"><h3>${esc(s.t)}</h3><div class="grid">${s.f.map(f => campo(f, e.d)).join('')}</div></div>`).join('')
     + `<datalist id="dlClientes">${CLIENTES.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>`
     + `<datalist id="tiposMaq">${['Tractor', 'Cosechadora', 'Pulverizadora', 'Sembradora', 'Picadora', 'Plataforma'].map(t => `<option value="${t}">`).join('')}</datalist>`;
   document.querySelectorAll('[data-rows]').forEach(renderRows);
-  renderMaqChips(); renderMantSug(); renderRevision(); renderInfo();
+  renderMaqChips(); renderMantSug(); renderRevision(); renderInfo(); renderChat();
 }
 function renderRows(box) {
   const k = box.dataset.rows, arr = ed().d[k] || [];
@@ -406,8 +404,124 @@ function mensajeError(err) {
   return 'No se pudo completar. Probá de nuevo.';
 }
 function setIA(on, txt) { $('#btnIA').disabled = on; $('#btnPulir').disabled = on; $('#estadoIA').textContent = txt || ''; }
-$('#btnIA').addEventListener('click', () => completar(false));
 $('#btnPulir').addEventListener('click', () => completar(true));
+/* ---------- Asistente conversacional ---------- */
+const nombreCorto = () => tecnico.split(' ')[0];
+function saludo(tipo, d) {
+  const cli = d && (tipo === 'preorden' ? d.razonSocial : d.cliente);
+  if (cli) return { r: 'ag', t: `Tengo abierta la planilla de ${cli}. ¿Qué querés agregar o cambiar?`, o: [] };
+  const recientes = [...new Set(PLANILLAS.map(p => p.cliente).filter(Boolean))].slice(0, 4);
+  return {
+    r: 'ag',
+    t: tipo === 'preorden'
+      ? `Hola ${nombreCorto()}. ¿Para qué cliente es la pre-orden?`
+      : `Hola ${nombreCorto()}. ¿A qué cliente le hiciste el trabajo?`,
+    o: recientes
+  };
+}
+function asegurarChat(e) { if (!Array.isArray(e.chat) || !e.chat.length) e.chat = [saludo(e.tipo, e.d)]; }
+
+function renderChat() {
+  const e = ed(); asegurarChat(e);
+  const box = $('#chat');
+  box.innerHTML = e.chat.map(m => `<div class="msg ${m.r === 'yo' ? 'yo' : 'ag'}">${esc(m.t)}</div>`).join('')
+    + (pensando ? '<div class="msg ag pensando"><span></span><span></span><span></span></div>' : '');
+  const ult = e.chat[e.chat.length - 1];
+  $('#rapidas').innerHTML = !pensando && ult && ult.r === 'ag' && (ult.o || []).length
+    ? ult.o.map(o => `<button type="button" class="chip" data-rap="${esc(o)}">${esc(o)}</button>`).join('') : '';
+  box.scrollTop = box.scrollHeight;
+}
+let pensando = false;
+$('#rapidas').addEventListener('click', ev => { const b = ev.target.closest('[data-rap]'); if (b) conversar(b.dataset.rap); });
+
+function historial(e) {
+  return e.chat.slice(-14).map(m => (m.r === 'yo' ? 'Técnico: ' : 'Asistente: ') + m.t).join('\n');
+}
+function promptChat(texto) {
+  const e = ed();
+  let p = prompt(texto, false);
+  p = p.replace('Dictado del técnico:\n"""' + texto + '"""', 'Charla hasta ahora:\n' + historial(e) + '\n\nÚltimo mensaje del técnico (lo nuevo):\n"""' + texto + '"""');
+  const orden = vista === 'preorden'
+    ? 'cliente; máquina (modelo y N° de serie); horas de motor; qué le pasa según el cliente; si la máquina está parada; código de diagnóstico; bajo qué condiciones ocurre y qué tarea hacía; si es intermitente o permanente y si es la primera vez; si se hizo alguna prueba; dónde está la máquina; trabajos a presupuestar y horas estimadas; sucursal a la que va'
+    : 'cliente; máquina (tipo, modelo y N° de serie); fecha y horas trabajadas; qué se hizo, paso a paso; causa o diagnóstico, si lo hubo; resultado final de cada verificación; sucursal a la que va';
+  const modo = `
+Modo conversación:
+- Estás completando la planilla charlando con el técnico, que te habla por voz desde el campo o el taller. El dictado puede traer errores de reconocimiento de voz: interpretá con criterio (nombres de clientes, modelos, números de serie).
+- Base de clientes: si el cliente coincide con uno conocido (aunque lo nombre distinto o mal dictado), usá su nombre exacto y completá todo lo que haya en la base (contacto, teléfono, ubicación, máquina, serie, horas). Si tiene una sola máquina, asumila y decilo. Si tiene varias, preguntá cuál nombrándolas. Si no está en la base, decí que es un cliente nuevo que se va a guardar y pedí lo que falte.
+- "mensaje": tu respuesta, corta (1 a 3 oraciones), en tono de compañero de trabajo. Primero confirmá en pocas palabras lo que cargaste. Después hacé UNA sola pregunta por el próximo dato importante que falte, en este orden: ${orden}. No preguntes lo que ya está cargado. Si ya está todo lo importante, decí que la planilla está lista para revisar y enviar, y ofrecé una mejora concreta si la hay.
+- Redacción: lo que el técnico describe de trabajos y diagnósticos pasalo a lenguaje técnico, detallado y prolijo, con la terminología correcta de John Deere (calibración, configuración, actualización de software, verificación funcional, valores, códigos). Nunca inventes pasos, valores ni resultados: si falta un dato técnico que haría la planilla más completa (versión de software, código de falla, valor de calibración, resultado de una prueba), preguntalo.
+- "opciones": hasta 4 respuestas rápidas cortas cuando la pregunta sea cerrada (ej. ["SI","NO"], nombres de máquinas o de sucursales); si no, [].`;
+  return p.replace('Respondé solo JSON:\n{', modo + '\nRespondé solo JSON:\n{"mensaje":"","opciones":[],');
+}
+
+async function conversar(texto) {
+  texto = String(texto || '').trim();
+  if (!texto || pensando) return;
+  if (DICT && $('#btnMic').classList.contains('on')) await DICT.stop().catch(() => {});
+  clearTimeout(tAuto);
+  const v = vista, e = ed(); asegurarChat(e);
+  e.chat.push({ r: 'yo', t: texto });
+  e.dictado = ''; $('#dictado').value = ''; $('#parcial').textContent = '';
+  pensando = true; renderChat(); setIA(true, '');
+  try {
+    const r = await SAMPLE.json(promptChat(texto), { cache: false });
+    if (!r || typeof r !== 'object' || !r.campos) throw { code: 'invalid_json' };
+    aplicar(e, r.campos);
+    if (r.sucursal && COORDS.some(c => c.codigo === r.sucursal)) e.sucursal = r.sucursal;
+    e.faltantes = Array.isArray(r.faltantes) ? r.faltantes.map(String).slice(0, 8) : [];
+    e.sugerencias = Array.isArray(r.sugerencias) ? r.sugerencias.map(String).slice(0, 3) : [];
+    if (Array.isArray(r.mantenimientosSugeridos) && r.mantenimientosSugeridos.length) e.mantSug = r.mantenimientosSugeridos.map(String).slice(0, 6);
+    const msj = String(r.mensaje || 'Listo, cargado.');
+    e.chat.push({ r: 'ag', t: msj, o: Array.isArray(r.opciones) ? r.opciones.map(String).slice(0, 4) : [] });
+    e.guardado = false; pensando = false; setIA(false, '');
+    if (vista === v) renderForm(); else renderChat();
+    guardarBorrador();
+    responderEnVoz(msj);
+  } catch (err) {
+    pensando = false;
+    const m = mensajeError(err);
+    e.chat.push({ r: 'ag', t: m + (err && err.code === 'sin_clave' ? '' : ' Lo que dijiste quedó en la charla; podés repetirlo o tocar Enviar de nuevo.'), o: [] });
+    if (err && err.code !== 'sin_clave') { e.dictado = texto; $('#dictado').value = texto; }
+    setIA(false, ''); renderChat(); guardarBorrador();
+  }
+}
+
+/* Voz del asistente y modo manos libres */
+let tAuto = null;
+const opt = { voz: ls.get('optVoz') === true, manos: ls.get('optManos') === true };
+$('#optVoz').checked = opt.voz; $('#optManos').checked = opt.manos;
+$('#optVoz').addEventListener('change', ev => { opt.voz = ev.target.checked; ls.set('optVoz', opt.voz); if (!opt.voz && 'speechSynthesis' in window) speechSynthesis.cancel(); });
+$('#optManos').addEventListener('change', ev => {
+  opt.manos = ev.target.checked; ls.set('optManos', opt.manos);
+  if (opt.manos && !DICT) { toast('Este navegador no tiene dictado por voz. Usá Chrome o Edge.'); ev.target.checked = opt.manos = false; return; }
+  if (opt.manos) { toast('Manos libres: hablá y hacé una pausa; se envía solo.'); escuchar(); }
+});
+if (!('speechSynthesis' in window)) $('#optVoz').closest('label').hidden = true;
+if (!DICT) $('#optManos').closest('label').hidden = true;
+function vozEs() {
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => /es[-_]AR/i.test(v.lang)) || vs.find(v => /es[-_](US|MX|419)/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang)) || null;
+}
+function responderEnVoz(t) {
+  if (opt.voz && 'speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR'; const v = vozEs(); if (v) u.voice = v; u.rate = 1.05;
+    u.onend = u.onerror = () => { if (opt.manos) escuchar(); };
+    speechSynthesis.speak(u);
+  } else if (opt.manos) escuchar();
+}
+function escuchar() {
+  if (!DICT || $('#btnMic').classList.contains('on') || pensando) return;
+  DICT.start().catch(() => {});
+}
+function programarEnvio() {
+  if (!opt.manos) return;
+  clearTimeout(tAuto);
+  tAuto = setTimeout(() => { const t = $('#dictado').value.trim(); if (t) conversar(t); }, 2300);
+}
+$('#btnIA').addEventListener('click', () => conversar($('#dictado').value));
+$('#dictado').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); conversar($('#dictado').value); } });
+
 async function sugerirMant() {
   const e = ed(), d = e.d;
   if (!d.modelo) { toast('Cargá el modelo (y si podés, las horas) primero.'); return; }
@@ -480,6 +594,7 @@ async function upsertCliente(e) {
 $('#btnGuardar').addEventListener('click', () => guardar(ed()));
 $('#btnNuevo').addEventListener('click', async () => {
   if (!ed().guardado && (ed().dictado || camposFaltantes().length < ESQ[vista].reduce((a, s) => a + s.f.filter(f => f.req).length, 0)) && !(await confirmar('¿Empezar de cero?', 'Hay datos sin guardar en esta planilla. Se van a borrar.'))) return;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
   ED[vista] = nuevo(vista); guardarBorrador(); renderForm();
 });
 
@@ -735,8 +850,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 $('#version').textContent = 'AG SERVICE REMOTO · versión ' + VERSION + ' · los datos quedan solo en este equipo';
 if (DICT) {
   $('#btnMic').hidden = false;
-  DICT.onPartial(({ text }) => $('#parcial').textContent = text);
-  DICT.onFinal(({ text }) => { const t = $('#dictado'); t.value = (t.value ? t.value.replace(/\s*$/, ' ') : '') + text; ed().dictado = t.value; $('#parcial').textContent = ''; guardarBorrador(); });
+  DICT.onPartial(({ text }) => { $('#parcial').textContent = text; if (text) clearTimeout(tAuto); });
+  DICT.onFinal(({ text }) => { const t = $('#dictado'); t.value = (t.value ? t.value.replace(/\s*$/, ' ') : '') + text; ed().dictado = t.value; $('#parcial').textContent = ''; guardarBorrador(); programarEnvio(); });
   DICT.onState(({ state }) => { const on = state === 'listening'; $('#btnMic').classList.toggle('on', on); $('#btnMic').lastElementChild.textContent = on ? 'Detener' : 'Dictar'; if (!on) $('#parcial').textContent = ''; });
 }
 actualizarIA();
