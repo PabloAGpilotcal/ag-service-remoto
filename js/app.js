@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -137,7 +137,7 @@ const SINO = ['SI', 'NO'];
 const ESQ = {
   preorden: [
     { t: 'Datos del cliente', f: [
-      { k: 'razonSocial', l: 'Razón social', cli: 1, req: 1 }, { k: 'contacto', l: 'Contacto' }, { k: 'telefono', l: 'Teléfono' },
+      { k: 'razonSocial', l: 'Razón social (buscá el cliente)', cli: 1, req: 1, full: 1 }, { k: 'contacto', l: 'Contacto' }, { k: 'telefono', l: 'Teléfono' },
       { k: 'modelo', l: 'Modelo', req: 1, h: 'Ej. 7M 230' }, { k: 'serie', l: 'N° de serie', req: 1 }, { k: 'horasMotor', l: 'Horas de motor', req: 1 },
       { k: 'fecha', l: 'Fecha', type: 'date', req: 1 }, { k: 'responsable', l: 'Responsable del relevamiento' } ] },
     { t: 'Relevamiento del desperfecto', f: [
@@ -160,7 +160,7 @@ const ESQ = {
   ],
   tareas: [
     { t: 'Encabezado', f: [
-      { k: 'cliente', l: 'Cliente', cli: 1, req: 1 }, { k: 'tipoMaquina', l: 'Tipo de máquina', list: 'tiposMaq', req: 1 },
+      { k: 'cliente', l: 'Cliente (buscá por nombre, apellido o serie)', cli: 1, req: 1, full: 1 }, { k: 'tipoMaquina', l: 'Tipo de máquina', list: 'tiposMaq', req: 1 },
       { k: 'modelo', l: 'Modelo', req: 1 }, { k: 'anio', l: 'Año' }, { k: 'serieChasis', l: 'N° serie chasis', req: 1 }, { k: 'serieMotor', l: 'N° serie motor' },
       { k: 'horasMotor', l: 'Horas de motor' }, { k: 'horasTrilla', l: 'Horas de trilla', h: 'Solo cosechadoras' },
       { k: 'fechaIngreso', l: 'Fecha de ingreso', type: 'date', req: 1 }, { k: 'fechaSalida', l: 'Fecha de salida', type: 'date', req: 1 },
@@ -192,9 +192,9 @@ function campo(f, d) {
   if (f.type === 'seg') inner = `<div class="seg" data-k="${f.k}">${f.ops.map(o => `<button type="button" data-o="${o}" aria-pressed="${v === o}">${o}</button>`).join('')}</div>`;
   else if (f.type === 'area') inner = `<textarea id="f_${f.k}" data-k="${f.k}">${esc(v)}</textarea>`;
   else if (f.type === 'rows' || f.type === 'rep') inner = `<div class="rows${f.type === 'rep' ? ' rep' : ''}" data-rows="${f.k}"></div><div class="bar"><button class="btn sm" type="button" data-add="${f.k}">Agregar renglón</button></div>`;
-  else inner = `<input id="f_${f.k}" data-k="${f.k}" type="${f.type === 'date' ? 'date' : 'text'}" value="${esc(v)}" ${f.cli ? 'list="dlClientes" autocomplete="off"' : ''} ${f.list ? `list="${f.list}"` : ''}>`;
+  else inner = `<input id="f_${f.k}" data-k="${f.k}" type="${f.type === 'date' ? 'date' : 'text'}" value="${esc(v)}" ${f.cli ? 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sugCli" placeholder="Escribí nombre, apellido, localidad o N° de serie"' : ''} ${f.list ? `list="${f.list}"` : ''}>`;
   let extra = '';
-  if (f.cli) extra = `<div class="chips" id="maqChips"></div>`;
+  if (f.cli) extra = `<div class="sugcli" id="sugCli" role="listbox" hidden></div><div id="maqChips"></div>`;
   if (f.sug) extra = `<div class="bar"><button class="btn sm" type="button" id="btnMant">Elegir de la lista</button></div><div class="sugs" id="mantSug"></div>`;
   return `<div class="f${f.full ? ' full' : ''}${falta}" data-c="${f.k}">${lab}${inner}${hint}${extra}</div>`;
 }
@@ -223,9 +223,65 @@ function renderRows(box) {
 }
 function renderMaqChips() {
   const box = $('#maqChips'); if (!box) return;
-  const c = clientePorNombre(vista === 'preorden' ? ed().d.razonSocial : ed().d.cliente);
-  box.innerHTML = c && (c.maquinas || []).length ? `<span class="hint" style="width:100%">Máquinas de ${esc(c.nombre)}:</span>` + c.maquinas.map((m, i) => `<button type="button" class="chip" data-maq="${i}">${esc([m.tipo, m.modelo, m.alias && m.alias !== m.serieChasis ? '“' + m.alias + '”' : '', m.serieChasis].filter(Boolean).join(' · '))}</button>`).join('') : '';
+  const e = ed(), c = clientePorNombre(vista === 'preorden' ? e.d.razonSocial : e.d.cliente);
+  if (!c || !(c.maquinas || []).length) { box.innerHTML = ''; return; }
+  const serieActual = norm(vista === 'preorden' ? e.d.serie : e.d.serieChasis);
+  box.innerHTML = `<p class="hint" style="margin:10px 0 6px">¿A qué equipo de <b>${esc(c.nombre)}</b> se le hizo el servicio? (${c.maquinas.length})</p><div class="maqs">`
+    + c.maquinas.map((m, i) => `<button type="button" class="maq${serieActual && norm(m.serieChasis) === serieActual ? ' sel' : ''}" data-maq="${i}"><b>${esc([m.tipo, m.modelo].filter(Boolean).join(' · ') || 'Equipo')}</b>${m.alias && m.alias !== m.serieChasis ? `<span>“${esc(m.alias)}”</span>` : ''}<small>${esc([m.serieChasis, m.anio].filter(Boolean).join(' · '))}</small></button>`).join('') + '</div>';
 }
+/* Buscador de clientes: por nombre, apellido, localidad, apodo o N° de serie */
+let sugLista = [], sugIdx = -1;
+function buscarClientes(q) {
+  const toks = norm(q).split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  const res = [];
+  for (const c of CLIENTES) {
+    const nom = norm(c.nombre), extra = norm((c.ubicacion || '') + ' ' + (c.maquinas || []).map(m => [m.alias, m.serieChasis, m.modelo].join(' ')).join(' '));
+    let p = 0, ok = true, maq = -1;
+    for (const t of toks) {
+      if (nom.split(/[^a-z0-9]+/).some(w => w.startsWith(t))) p += 3;
+      else if (nom.includes(t)) p += 2;
+      else if (extra.includes(t)) {
+        p += 1;
+        if (t.length >= 5) { const k = (c.maquinas || []).findIndex(m => norm(m.serieChasis).includes(t) || norm(m.alias).includes(t)); if (k >= 0) maq = k; }
+      } else { ok = false; break; }
+    }
+    if (ok) res.push({ c, p, maq });
+  }
+  return res.sort((a, b) => b.p - a.p || a.c.nombre.localeCompare(b.c.nombre)).slice(0, 12);
+}
+function renderSugerencias(q) {
+  const box = $('#sugCli'); if (!box) return;
+  sugLista = buscarClientes(q); sugIdx = sugLista.length ? 0 : -1;
+  if (!String(q).trim()) { box.hidden = true; return; }
+  box.innerHTML = sugLista.length
+    ? sugLista.map((r, i) => { const ms = r.c.maquinas || []; const m = r.maq >= 0 ? ms[r.maq] : null;
+        return `<div class="op${i === sugIdx ? ' act' : ''}" role="option" data-sug="${i}"><b>${esc(r.c.nombre)}</b><span>${esc(r.c.ubicacion || '')}${ms.length ? ' · ' + ms.length + (ms.length === 1 ? ' equipo' : ' equipos') : ''}</span>${m ? `<small>Equipo: ${esc([m.modelo, m.alias, m.serieChasis].filter(Boolean).join(' · '))}</small>` : `<small>${esc(ms.slice(0, 3).map(x => x.modelo).filter(Boolean).join(', '))}${ms.length > 3 ? '…' : ''}</small>`}</div>`; }).join('')
+    : `<div class="op vacio">${CLIENTES.length ? 'No encontré ese cliente. Si es nuevo, seguí escribiendo y se guarda al guardar la planilla.' : 'La base de clientes está vacía: importala en Ajustes → Importar copia.'}</div>`;
+  box.hidden = false;
+}
+function marcarSug() { document.querySelectorAll('#sugCli .op[data-sug]').forEach((o, i) => o.classList.toggle('act', i === sugIdx)); const a = document.querySelector('#sugCli .op.act'); if (a) a.scrollIntoView({ block: 'nearest' }); }
+function elegirCliente(i) {
+  const r = sugLista[i]; if (!r) return;
+  const e = ed(), k = vista === 'preorden' ? 'razonSocial' : 'cliente';
+  e.d[k] = r.c.nombre; $('#sugCli').hidden = true;
+  if (vista === 'preorden') { e.d.contacto = e.d.contacto || r.c.contacto || ''; e.d.telefono = e.d.telefono || r.c.telefono || ''; e.d.ubicacion = e.d.ubicacion || r.c.ubicacion || ''; }
+  if (r.maq >= 0) { usarMaquina(r.maq, r.c); toast('Cliente y equipo cargados.'); return; }
+  if ((r.c.maquinas || []).length === 1) { usarMaquina(0, r.c); toast('Cliente y equipo cargados.'); return; }
+  renderForm(); cambio();
+  const mb = $('#maqChips'); if (mb && mb.innerHTML) mb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+$('#formulario').addEventListener('keydown', ev => {
+  const t = ev.target; if (!(t.dataset.k === 'razonSocial' || t.dataset.k === 'cliente')) return;
+  const box = $('#sugCli'); if (!box || box.hidden || !sugLista.length) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); sugIdx = Math.min(sugLista.length - 1, sugIdx + 1); marcarSug(); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); sugIdx = Math.max(0, sugIdx - 1); marcarSug(); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); elegirCliente(sugIdx); }
+  else if (ev.key === 'Escape') { box.hidden = true; }
+});
+$('#formulario').addEventListener('mousedown', ev => { const o = ev.target.closest('[data-sug]'); if (o) { ev.preventDefault(); elegirCliente(+o.dataset.sug); } });
+$('#formulario').addEventListener('focusout', ev => { if (ev.target.dataset && (ev.target.dataset.k === 'razonSocial' || ev.target.dataset.k === 'cliente')) setTimeout(() => { const b = $('#sugCli'); if (b) b.hidden = true; }, 150); });
+$('#formulario').addEventListener('focusin', ev => { const t = ev.target; if (t.dataset && (t.dataset.k === 'razonSocial' || t.dataset.k === 'cliente') && t.value && !clientePorNombre(t.value)) renderSugerencias(t.value); });
 function renderMantSug() {
   const box = $('#mantSug'); if (!box) return;
   const e = ed();
@@ -254,7 +310,7 @@ form.addEventListener('input', ev => {
   const t = ev.target, e = ed();
   if (t.dataset.k) {
     e.d[t.dataset.k] = t.value;
-    if (t.dataset.k === 'razonSocial' || t.dataset.k === 'cliente') { autocompletarCliente(t.value); renderMaqChips(); }
+    if (t.dataset.k === 'razonSocial' || t.dataset.k === 'cliente') { renderSugerencias(t.value); autocompletarCliente(t.value); renderMaqChips(); }
   } else if (t.dataset.f) {
     const k = t.closest('[data-rows]').dataset.rows;
     e.d[k][+t.dataset.i][t.dataset.f] = t.value;
@@ -268,7 +324,7 @@ form.addEventListener('click', ev => {
   if (seg) { const k = seg.parentElement.dataset.k; e.d[k] = e.d[k] === seg.dataset.o ? '' : seg.dataset.o; seg.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', e.d[k] === b.dataset.o)); cambio(); return; }
   if (t.dataset.add) { const k = t.dataset.add; e.d[k] = e.d[k] || []; e.d[k].push(k === 'repuestos' ? { cant: '', codigo: '', reemplazo: '' } : { fecha: '', texto: '', horas: '' }); renderRows(form.querySelector(`[data-rows="${k}"]`)); cambio(); return; }
   if (t.dataset.del != null) { const k = t.closest('[data-rows]').dataset.rows; e.d[k].splice(+t.dataset.del, 1); renderRows(form.querySelector(`[data-rows="${k}"]`)); cambio(); return; }
-  if (t.dataset.maq != null) { usarMaquina(+t.dataset.maq); return; }
+  const mq = t.closest("[data-maq]"); if (mq) { usarMaquina(+mq.dataset.maq); return; }
   if (t.id === 'btnMant') { e.mantSug = MANT_LISTA.slice(); renderMantSug(); return; }
   if (t.id === 'mantAdd') { const sel = [...form.querySelectorAll('[data-ms]:checked')].map(c => e.mantSug[+c.dataset.ms]); if (sel.length) { e.d.mantenimientos = [e.d.mantenimientos, sel.join('; ')].filter(x => x && x.trim()).join('; '); e.mantSug = []; renderForm(); cambio(); } return; }
   if (t.id === 'mantNo') { e.mantSug = []; renderMantSug(); guardarBorrador(); }
