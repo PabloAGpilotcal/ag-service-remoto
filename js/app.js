@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,6 +52,17 @@ const STORE = (() => {
     }
     avisar(col);
   }
+  async function escribirVarios(col, pares) {
+    pares.forEach(([id, v]) => mapa(col).set(id, JSON.parse(JSON.stringify(v))));
+    if (idb) {
+      await new Promise((res, rej) => {
+        const tx = idb.transaction('kv', 'readwrite'), st = tx.objectStore('kv');
+        pares.forEach(([id]) => st.put(mapa(col).get(id), col + '|' + id));
+        tx.oncomplete = res; tx.onerror = () => rej({ code: 'error_guardado' }); tx.onabort = () => rej({ code: 'quota_exceeded' });
+      });
+    } else { const all = ls.get('kv_respaldo') || {}; pares.forEach(([id]) => all[col + '|' + id] = mapa(col).get(id)); ls.set('kv_respaldo', all); }
+    avisar(col);
+  }
   const todos = col => [...mapa(col)].map(([id, v]) => Object.assign({ id }, v));
   const sub = (col, cb) => { (subs[col] = subs[col] || []).push(cb); cb(snap(col)); };
   const api = {
@@ -65,7 +76,7 @@ const STORE = (() => {
     },
     doc(path) { const [col, id] = path.split('/'); return { id, set: b => escribir(col, id, b), delete: () => escribir(col, id, null) }; }
   };
-  return { cargar, escribir, todos, sub, api };
+  return { cargar, escribir, escribirVarios, todos, sub, api };
 })();
 
 /* ---------- IA: API de Anthropic con la clave del usuario ---------- */
@@ -244,7 +255,7 @@ function renderRows(box) {
 function renderMaqChips() {
   const box = $('#maqChips'); if (!box) return;
   const c = clientePorNombre(vista === 'preorden' ? ed().d.razonSocial : ed().d.cliente);
-  box.innerHTML = c && (c.maquinas || []).length ? `<span class="hint" style="width:100%">Máquinas de ${esc(c.nombre)}:</span>` + c.maquinas.map((m, i) => `<button type="button" class="chip" data-maq="${i}">${esc([m.tipo, m.modelo, m.serieChasis].filter(Boolean).join(' · '))}</button>`).join('') : '';
+  box.innerHTML = c && (c.maquinas || []).length ? `<span class="hint" style="width:100%">Máquinas de ${esc(c.nombre)}:</span>` + c.maquinas.map((m, i) => `<button type="button" class="chip" data-maq="${i}">${esc([m.tipo, m.modelo, m.alias && m.alias !== m.serieChasis ? '“' + m.alias + '”' : '', m.serieChasis].filter(Boolean).join(' · '))}</button>`).join('') : '';
 }
 function renderMantSug() {
   const box = $('#mantSug'); if (!box) return;
@@ -264,7 +275,7 @@ function camposFaltantes() {
   return out;
 }
 function renderInfo() {
-  const e = ed();
+  const e = ED[vista]; if (!e) return;
   $('#accInfo').textContent = e.guardado ? (e.estado === 'enviado' ? 'Guardada · enviada' : 'Guardada') : 'Cambios sin guardar';
 }
 
@@ -319,8 +330,28 @@ $('#btnMic').addEventListener('click', () => {
 });
 
 /* ---------- IA ---------- */
-function resumenClientes() {
-  return CLIENTES.slice(0, 400).map(c => `${c.nombre} | ${c.contacto || ''} | ${c.telefono || ''} | ${c.ubicacion || ''} | ` + (c.maquinas || []).map(m => [m.tipo, m.modelo, m.anio, 'serie ' + (m.serieChasis || '?'), m.serieMotor ? 'motor ' + m.serieMotor : '', m.horasMotor ? m.horasMotor + ' hs' : '', m.monitoreo ? 'monitoreo ' + m.monitoreo : ''].filter(Boolean).join(' ')).join(' ; ')).join('\n').slice(0, 60000);
+function lineaCliente(c) {
+  return `${c.nombre} | ${c.contacto || ''} | ${c.telefono || ''} | ${c.ubicacion || ''} | ` + (c.maquinas || []).map(m => [m.tipo, m.marca && m.marca !== 'John Deere' ? m.marca : '', m.modelo, m.anio, 'serie ' + (m.serieChasis || '?'), m.alias ? 'alias "' + m.alias + '"' : '', m.serieMotor ? 'motor ' + m.serieMotor : '', m.horasMotor ? m.horasMotor + ' hs' : '', m.monitoreo ? 'monitoreo ' + m.monitoreo : '', m.conectividad ? '[' + m.conectividad + ']' : '', m.emparejados ? '{' + m.emparejados + '}' : ''].filter(Boolean).join(' ')).join(' ; ');
+}
+const PALABRAS_VACIAS = new Set('para que con del los las una uno por como esta este hoy ayer cliente maquina tractor cosechadora pulverizadora sembradora hice hizo trabajo remoto servicio hola bueno dale srl sociedad anonima hnos'.split(' '));
+function candidatos(texto, max) {
+  const e = ed(), actual = clientePorNombre(e.tipo === 'preorden' ? e.d.razonSocial : e.d.cliente);
+  const toks = [...new Set(norm(texto).split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !PALABRAS_VACIAS.has(t)))];
+  const puntaje = c => {
+    if (!toks.length) return 0;
+    const nom = norm(c.nombre), resto = norm((c.ubicacion || '') + ' ' + (c.maquinas || []).map(m => [m.alias, m.serieChasis, m.modelo].join(' ')).join(' '));
+    let p = 0;
+    for (const t of toks) { if (nom.includes(t)) p += t.length >= 5 ? 4 : 2; else if (resto.includes(t)) p += /\d/.test(t) ? 3 : 1; }
+    return p;
+  };
+  const lista = CLIENTES.map(c => [puntaje(c), c]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, max || 25).map(x => x[1]);
+  if (actual && !lista.includes(actual)) lista.unshift(actual);
+  if (!lista.length) { const rec = [...new Set(PLANILLAS.map(p => p.cliente))].map(n => clientePorNombre(n)).filter(Boolean).slice(0, 8); return rec; }
+  return lista;
+}
+function resumenClientes(texto) {
+  const l = candidatos(texto || '');
+  return l.map(lineaCliente).join('\n').slice(0, 40000);
 }
 function prompt(dictado, pulir) {
   const e = ed();
@@ -329,7 +360,7 @@ Hoy es ${hoy()}. Las fechas van en formato AAAA-MM-DD.
 Planilla: "${NOMBRE[vista]}".
 Datos ya cargados (JSON): ${JSON.stringify(e.d)}
 Clientes conocidos (nombre | contacto | teléfono | ubicación | máquinas):
-${resumenClientes() || '(todavía no hay clientes cargados)'}
+${CLIENTES.length ? '(Base de ' + CLIENTES.length + ' clientes; se muestran los que coinciden con lo dictado.)\n' + (resumenClientes(dictado + ' ' + (e.chat || []).slice(-6).map(m => m.t).join(' ')) || '(ninguno coincide con lo dictado: puede ser un cliente nuevo o un nombre mal reconocido; preguntá)') : '(todavía no hay clientes cargados)'}
 Sucursales con coordinador: ${COORDS.map(c => c.codigo + ' = ' + c.sucursal).join(', ') || '(sin cargar)'}
 ${pulir ? 'No hay dictado nuevo: revisá la planilla y mejorá la redacción sin cambiar el contenido.' : 'Dictado del técnico:\n"""' + dictado + '"""'}
 
@@ -675,8 +706,9 @@ $('#hBody').addEventListener('click', async ev => {
 let cEdit = null;
 function renderClientes() {
   const q = norm($('#cBuscar').value);
-  const lista = CLIENTES.filter(c => !q || norm(c.nombre + ' ' + (c.maquinas || []).map(m => m.modelo + ' ' + m.serieChasis).join(' ')).includes(q));
+  const todosCli = CLIENTES.filter(c => !q || norm(c.nombre + ' ' + (c.ubicacion || '') + ' ' + (c.maquinas || []).map(m => m.modelo + ' ' + m.serieChasis + ' ' + (m.alias || '')).join(' ')).includes(q)), lista = todosCli.slice(0, 150);
   $('#cBody').innerHTML = lista.map(c => `<tr><td data-l="Cliente"><b>${esc(c.nombre)}</b></td><td data-l="Contacto">${esc([c.contacto, c.telefono].filter(Boolean).join(' · '))}</td><td data-l="Ubicación">${esc(c.ubicacion)}</td><td data-l="Máquinas">${(c.maquinas || []).map(m => esc([m.tipo, m.modelo, m.serieChasis, m.horasMotor ? m.horasMotor + ' hs' : ''].filter(Boolean).join(' · '))).join('<br>')}</td><td data-l=""><button class="btn sm" data-cedit="${esc(c.id)}">Editar</button></td></tr>`).join('')
+    + (todosCli.length > lista.length ? `<tr><td colspan="5" class="vacio">Se muestran 150 de ${todosCli.length} clientes. Buscá por nombre, localidad, modelo o serie.</td></tr>` : '')
     || `<tr><td colspan="5" class="vacio">${CLIENTES.length ? 'Nada coincide.' : 'Todavía no hay clientes. Se cargan solos al guardar planillas, o importando una copia de seguridad.'}</td></tr>`;
   renderCEdit();
 }
@@ -810,13 +842,15 @@ $('#bkImp').addEventListener('change', async ev => {
   let n = 0;
   for (const col of ['clientes', 'coordinadores', 'planillas', 'config']) {
     const actuales = new Map(STORE.todos(col).map(x => [x.id, x]));
+    const nuevos = [];
     for (const item of (data[col] || [])) {
       if (!item || !item.id) continue;
       const prev = actuales.get(item.id);
       if (prev && (prev.actualizado || '') >= (item.actualizado || '') && col !== 'config') continue;
       const body = Object.assign({}, item); delete body.id;
-      await STORE.escribir(col, String(item.id), body); n++;
+      nuevos.push([String(item.id), body]);
     }
+    if (nuevos.length) { $('#bkEstado').textContent = 'Importando ' + nuevos.length + ' ' + col + '…'; await STORE.escribirVarios(col, nuevos); n += nuevos.length; }
   }
   $('#bkEstado').textContent = n ? `Importado: ${n} registros nuevos o actualizados.` : 'No había nada nuevo para importar.';
 });
