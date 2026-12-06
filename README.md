@@ -16,7 +16,7 @@ Genera el PDF con el formato oficial y lo comparte al coordinador de cada sucurs
 - **Sin internet:** todo funciona salvo el dictado por voz.
 
 ## Fondos
-Las imágenes de `img/` (`portada.jpg`, `fondo-*.jpg`) se pueden reemplazar por fotos propias con el mismo nombre. Después subí `CACHE_VERSION` en `service-worker.js`.
+Las fotos de fondo están en `img/fondos/` (las que empiezan con `m-` son las verticales para el celu) y la de arriba es `img/portada-foto.jpg`. Después subí `CACHE_VERSION` en `service-worker.js`.
 
 ## Actualizar
 Al cambiar cualquier archivo, subí `CACHE_VERSION` en `service-worker.js` para que los equipos instalados bajen la versión nueva.

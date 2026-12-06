@@ -16,8 +16,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Fondos rotativos */
 .fondos{position:fixed;inset:0;z-index:-1}
 .fondo{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;transform:scale(1.04)}
-.fondo.on{opacity:1;animation:deriva 30s linear forwards}
-@keyframes deriva{to{transform:scale(1.12) translateX(-1.5%)}}
+.fondo.on{opacity:1;animation:deriva 17s linear forwards}
+@keyframes deriva{to{transform:scale(1.1) translateX(-1%)}}
 .velo{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,15,12,.35),rgba(10,15,12,.55) 50%,rgba(10,15,12,.7))}
 
 /* Portada */

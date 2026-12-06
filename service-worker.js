@@ -1,13 +1,12 @@
 // AG SERVICE REMOTO — service worker
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'ag-service-remoto-v13';
+const CACHE_VERSION = 'ag-service-remoto-v14';
 
 const APP_SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/app.js', './js/pdfgen.js', './js/membrete.js', './vendor/jspdf.umd.min.js', './vendor/xlsx.full.min.js',
   './img/icon-192.png', './img/icon-512.png', './img/icon-192-maskable.png', './img/icon-512-maskable.png',
-  './img/apple-touch-icon.png', './img/favicon.png', './img/portada.jpg', './img/portada-foto.jpg',
-  './img/fondo-lote.jpg', './img/fondo-cosechadora.jpg', './img/fondo-tractor.jpg', './img/fondo-pulverizadora.jpg'
+  './img/apple-touch-icon.png', './img/favicon.png', './img/portada.jpg', './img/portada-foto.jpg'
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.6.0';
+const VERSION = '2.7.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -919,16 +919,28 @@ function revisarCopia() {
 }
 
 /* ---------- Fondos que van cambiando ---------- */
-const FONDOS = ['img/fondo-tractor.jpg', 'img/fondo-pulverizadora.jpg', 'img/fondo-cosechadora.jpg', 'img/fondo-lote.jpg'];
-let iFondo = Math.floor(Math.random() * FONDOS.length), capa = 0, tFondo = null;
+// Fotos reales. En pantallas horizontales las dos fotos verticales van juntas (de a 2);
+// en el celu (vertical) cada una ocupa toda la pantalla.
+const FOTOS_HORIZ = ['pareja-cosecha-siembra', 'cosechadora-atardecer', 'tractor-sembradora', 'display-cosecha', 'siembra-camioneta', 'cabina-pulverizadora', 'tractor-camioneta', 'taller'];
+const FOTOS_VERT = ['m-cosechadora-tolva', 'm-tractor-7230j', 'cosechadora-atardecer', 'tractor-sembradora', 'display-cosecha', 'siembra-camioneta', 'cabina-pulverizadora', 'tractor-camioneta', 'taller'];
+const mqVertical = matchMedia('(orientation: portrait)');
+const listaFondos = () => (mqVertical.matches ? FOTOS_VERT : FOTOS_HORIZ).map(n => 'img/fondos/' + n + '.jpg');
+let iFondo = Math.floor(Math.random() * 8), capa = 0, tFondo = null;
 function cambiarFondo() {
-  const capas = [$('#fondoA'), $('#fondoB')];
-  iFondo = (iFondo + 1) % FONDOS.length; capa = 1 - capa;
-  const nueva = capas[capa], vieja = capas[1 - capa];
-  nueva.style.backgroundImage = `url(${FONDOS[iFondo]})`;
-  nueva.classList.remove('on'); void nueva.offsetWidth; nueva.classList.add('on'); vieja.classList.remove('on');
-  clearTimeout(tFondo); tFondo = setTimeout(cambiarFondo, 30000);
+  const lista = listaFondos(), capas = [$('#fondoA'), $('#fondoB')];
+  iFondo = (iFondo + 1) % lista.length;
+  const url = lista[iFondo], img = new Image();
+  const mostrar = () => {
+    capa = 1 - capa;
+    const nueva = capas[capa], vieja = capas[1 - capa];
+    nueva.style.backgroundImage = `url(${url})`;
+    nueva.classList.remove('on'); void nueva.offsetWidth; nueva.classList.add('on'); vieja.classList.remove('on');
+    new Image().src = lista[(iFondo + 1) % lista.length];
+  };
+  img.onload = mostrar; img.onerror = mostrar; img.src = url;
+  clearTimeout(tFondo); tFondo = setTimeout(cambiarFondo, 15000);
 }
+try { mqVertical.addEventListener('change', cambiarFondo); } catch (x) {}
 
 /* ---------- Instalar ---------- */
 let promptInstalar = null;
