@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2.5.0">
+<link rel="stylesheet" href="css/style.css?v=2.6.0">
 </head>
 <body>
 <div class="fondos" aria-hidden="true"><div class="fondo" id="fondoA"></div><div class="fondo" id="fondoB"></div><div class="velo"></div></div>
@@ -119,8 +119,12 @@
   <h2>Enviar al coordinador</h2>
   <div class="f"><label for="eSuc">Sucursal</label><select id="eSuc"></select></div>
   <p class="hint" id="eCoord"></p>
-  <div class="f full"><label for="eMsj">Mensaje</label><textarea id="eMsj" style="min-height:130px"></textarea></div>
-  <div id="eCompartir" class="paso" hidden><b>1</b><div>Tocá <b>Compartir PDF</b>, elegí WhatsApp y el chat del coordinador. El mensaje se copia solo para que lo pegues si no aparece.<br><button class="btn pri" id="eShare">Compartir PDF</button></div></div>
+  <div class="f full">
+    <label class="sw" style="align-self:flex-start"><input type="checkbox" id="eConMsj"><span>Mandar un mensaje junto con el PDF</span></label>
+    <div id="eMsjBox"><textarea id="eMsj" style="min-height:130px;margin-top:8px" aria-label="Mensaje para el coordinador"></textarea>
+    <div class="bar" style="margin-top:4px"><span class="hint" style="margin:0">Podés escribir lo que quieras.</span><button type="button" class="btn sm" id="eMsjReset">Volver al sugerido</button></div></div>
+  </div>
+  <div id="eCompartir" class="paso" hidden><b>1</b><div>Tocá <b>Compartir PDF</b>, elegí WhatsApp y el chat del coordinador. Si mandás mensaje, también queda copiado por si WhatsApp no lo pega.<br><button class="btn pri" id="eShare">Compartir PDF</button></div></div>
   <div id="eManual">
     <div class="paso"><b>1</b><div>Descargá el PDF. <button class="btn acc sm" id="eDesc">Descargar PDF</button><div class="hint" id="eDescOk"></div></div></div>
     <div class="paso"><b>2</b><div>Abrí el chat del coordinador y adjuntá el PDF con el clip.<br><a class="wa" id="eWa" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a><div class="hint" id="eTel"></div></div></div>
@@ -130,9 +134,9 @@
 <div class="modal" id="mConf" hidden><div class="box"><h2 id="cfT"></h2><p id="cfX"></p><div class="bar"><button class="btn pri" id="cfSi">Sí</button><button class="btn" id="cfNo">Cancelar</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="vendor/jspdf.umd.min.js?v=2.5.0"></script>
-<script src="js/membrete.js?v=2.5.0"></script>
-<script src="js/pdfgen.js?v=2.5.0"></script>
-<script src="js/app.js?v=2.5.0"></script>
+<script src="vendor/jspdf.umd.min.js?v=2.6.0"></script>
+<script src="js/membrete.js?v=2.6.0"></script>
+<script src="js/pdfgen.js?v=2.6.0"></script>
+<script src="js/app.js?v=2.6.0"></script>
 </body>
 </html>

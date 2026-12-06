@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -615,7 +615,7 @@ async function guardar(e, silencioso) {
   } catch (x) { toast(x && x.code === 'invalid_argument' ? 'No tenés permiso para guardar en esta app.' : x && x.code === 'quota_exceeded' ? 'La base está llena: borrá planillas viejas.' : 'No se pudo guardar. Probá de nuevo.'); return false; }
 }
 async function upsertCliente(e) {
-  const d = e.d, nombre = (e.tipo === 'preorden' ? d.razonSocial : d.cliente || '').trim(); if (!nombre) return;
+  const d = e.d, nombre = String((e.tipo === 'preorden' ? d.razonSocial : d.cliente) || '').trim(); if (!nombre) return;
   const c = clientePorNombre(nombre);
   const maq = e.tipo === 'preorden' ? { modelo: d.modelo || '', serieChasis: d.serie || '', horasMotor: d.horasMotor || '', monitoreo: d.monitoreo || '' }
     : { tipo: d.tipoMaquina || '', modelo: d.modelo || '', anio: d.anio || '', serieChasis: d.serieChasis || '', serieMotor: d.serieMotor || '', horasMotor: d.horasMotor || '' };
@@ -663,12 +663,15 @@ function armarEnvio() {
   const e = ed(), c = COORDS.find(x => x.codigo === $('#eSuc').value);
   e.sucursal = $('#eSuc').value;
   $('#eCoord').textContent = c ? `Coordinador: ${c.nombre || 'sin nombre'} · ${c.telefono || 'sin teléfono'}` : COORDS.length ? 'Elegí la sucursal.' : 'Todavía no cargaste coordinadores (pestaña Ajustes).';
-  $('#eMsj').value = mensajeWA(e, c);
+  if (!e.msjEditado) $('#eMsj').value = mensajeWA(e, c); else $('#eMsj').value = e.msj || '';
+  $('#eConMsj').checked = ls.get('conMensaje') !== false;
+  $('#eMsjBox').hidden = !$('#eConMsj').checked;
   actualizarLinkWA();
 }
+const textoEnvio = () => $('#eConMsj').checked ? $('#eMsj').value.trim() : '';
 function actualizarLinkWA() {
   const c = COORDS.find(x => x.codigo === $('#eSuc').value), tel = c ? String(c.telefono || '').replace(/\D/g, '') : '';
-  const a = $('#eWa'); a.href = 'https://wa.me/' + tel + '?text=' + encodeURIComponent($('#eMsj').value);
+  const t = textoEnvio(), a = $('#eWa'); a.href = 'https://wa.me/' + tel + (t ? '?text=' + encodeURIComponent(t) : '');
   $('#eTel').textContent = tel ? '' : 'Sin número cargado: WhatsApp te va a pedir elegir el chat.';
 }
 $('#btnEnviar').addEventListener('click', async () => {
@@ -683,7 +686,9 @@ $('#btnEnviar').addEventListener('click', async () => {
   armarEnvio(); $('#mEnviar').hidden = false;
 });
 $('#eSuc').addEventListener('change', () => { ls.set('ultimaSucursal', $('#eSuc').value); armarEnvio(); });
-$('#eMsj').addEventListener('input', actualizarLinkWA);
+$('#eMsj').addEventListener('input', () => { const e = ed(); e.msj = $('#eMsj').value; e.msjEditado = true; guardarBorrador(); actualizarLinkWA(); });
+$('#eConMsj').addEventListener('change', () => { ls.set('conMensaje', $('#eConMsj').checked); $('#eMsjBox').hidden = !$('#eConMsj').checked; actualizarLinkWA(); });
+$('#eMsjReset').addEventListener('click', () => { const e = ed(); e.msjEditado = false; e.msj = ''; guardarBorrador(); armarEnvio(); });
 $('#eDesc').addEventListener('click', async () => { if (await descargar(ed())) $('#eDescOk').textContent = 'Descargado: ' + nombreArchivo(ed()); });
 $('#eListo').addEventListener('click', async () => {
   const e = ed(), c = COORDS.find(x => x.codigo === $('#eSuc').value);
@@ -831,9 +836,9 @@ $('#eShare').addEventListener('click', async () => {
   const e = ed();
   let file;
   try { file = new File([generarPDF(e)], nombreArchivo(e), { type: 'application/pdf' }); } catch (x) { toast('No se pudo armar el PDF.'); return; }
-  const texto = $('#eMsj').value;
-  try { await navigator.clipboard.writeText(texto); } catch (x) {}
-  try { await navigator.share({ files: [file], text: texto }); toast('Listo. Si lo mandaste, marcala como enviada.'); }
+  const texto = textoEnvio();
+  if (texto) { try { await navigator.clipboard.writeText(texto); } catch (x) {} }
+  try { await navigator.share(texto ? { files: [file], text: texto } : { files: [file] }); toast('Listo. Si lo mandaste, marcala como enviada.'); }
   catch (x) { if (x && x.name !== 'AbortError') toast('No se pudo compartir. Probá con Descargar PDF.'); }
 });
 
