@@ -1,7 +1,7 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.4.0';
+const VERSION = '2.5.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -165,7 +165,7 @@ const ESQ = {
       { k: 'horasMotor', l: 'Horas de motor' }, { k: 'horasTrilla', l: 'Horas de trilla', h: 'Solo cosechadoras' },
       { k: 'fechaIngreso', l: 'Fecha de ingreso', type: 'date', req: 1 }, { k: 'fechaSalida', l: 'Fecha de salida', type: 'date', req: 1 },
       { k: 'tecnico', l: 'Nombre técnico' }, { k: 'nroOS', l: 'N° OS', h: 'Se completa cuando el sistema lo asigna' } ] },
-    { t: 'Diagnóstico', f: [{ k: 'diagnostico', l: '', type: 'rows', full: 1, h: 'Opcional: solo si hubo diagnóstico.' }] },
+    { t: 'Diagnóstico (opcional)', f: [{ k: 'diagnostico', l: '', type: 'rows', full: 1, h: 'No es obligatorio: completalo a mano solo si hubo un diagnóstico.' }] },
     { t: 'Descripción de tarea', f: [{ k: 'tareas', l: '', type: 'rows', full: 1, req: 1, h: 'El primer renglón lleva fecha y horas; los siguientes, el detalle de cada paso.' }] },
     { t: 'Cierre', f: [{ k: 'sobrante', l: '¿Hay sobrante de repuestos / herramientas especiales?', type: 'seg', ops: SINO }] }
   ]
@@ -204,8 +204,8 @@ function renderForm() {
   const e = ed();
   $('#edTitulo').textContent = (e.id ? 'Editando: ' : 'Nueva ') + (vista === 'preorden' ? 'pre-orden de reparación' : 'descripción de tareas');
   $('#edAyuda').textContent = vista === 'preorden'
-    ? 'Elegí dónde va, tocá Dictar y hablá. Después tocá "Mejorar y pasar": lo deja prolijo y lo pone en la planilla. El resto lo completás abajo.'
-    : 'Tocá Dictar y contá lo que hiciste. "Mejorar y pasar" lo pasa a lenguaje técnico, un paso por renglón. El resto lo completás abajo.';
+    ? 'Dictá los trabajos a presupuestar. "Mejorar y pasar" los deja en lenguaje técnico, uno por renglón, en Trabajos a presupuestar. El desperfecto y el resto los completás abajo.'
+    : 'Dictá lo que hiciste. "Mejorar y pasar" lo redacta técnico y detallado, un paso por renglón, en Descripción de tarea. El resto lo completás abajo.';
   renderDestino();
   $('#dictado').value = e.dictado || '';
   $('#formulario').innerHTML = ESQ[vista].map(s => `<div class="card"><h3>${esc(s.t)}</h3><div class="grid">${s.f.map(f => campo(f, e.d)).join('')}</div></div>`).join('')
@@ -425,6 +425,46 @@ const MEJORA = (() => {
     [/^(le\s+)?(ingres(é|e|amos))(?![\wáéíóúñ])/i, 'Ingreso de'], [/^(le\s+)?(desbloqu(é|e)|desbloqueamos)(?![\wáéíóúñ])/i, 'Desbloqueo de'],
     [/^(le\s+)?(sincronic(é|e)|sincronizamos)(?![\wáéíóúñ])/i, 'Sincronización de'], [/^(le\s+)?(armé|arme|armamos)(?![\wáéíóúñ])/i, 'Armado de'],
   ];
+  // Infinitivos (lo que hay que hacer, típico de la pre-orden) → sustantivo técnico
+  [['revisar', 'Revisión de'], ['verificar|chequear', 'Verificación de'], ['controlar', 'Control de'], ['cambiar|reemplazar', 'Reemplazo de'], ['calibrar', 'Calibración de'],
+   ['configurar', 'Configuración de'], ['actualizar', 'Actualización de'], ['diagnosticar', 'Diagnóstico de'], ['medir', 'Medición de'], ['ajustar', 'Ajuste de'],
+   ['regular', 'Regulación de'], ['instalar', 'Instalación de'], ['limpiar', 'Limpieza de'], ['probar', 'Prueba de'], ['cargar', 'Carga de'], ['crear', 'Creación de'],
+   ['activar|habilitar', 'Activación de'], ['reparar|repar[eé]|reparamos', 'Reparación de'], ['desarmar|desarm[eé]', 'Desarme de'], ['engrasar|engras[eé]|lubricar|lubriqu[eé]', 'Lubricación de'],
+   ['soldar|sold[eé]', 'Soldadura de'], ['inspeccionar|inspeccion[eé]', 'Inspección de'], ['relevar|relev[eé]', 'Relevamiento de'], ['le[ií]|le[ií]mos|leer', 'Lectura de'], ['descargar', 'Descarga de'], ['transferir', 'Transferencia de']
+  ].forEach(([v, sus]) => VERBOS.push([new RegExp('^(?:hay que\\s+|se debe\\s+|tiene que\\s+|habr[ií]a que\\s+)?(?:' + v + ')(?![\\wáéíóúñ])', 'i'), sus]));
+  // Detalle técnico que se agrega a cada paso según de qué se trata (no inventa valores ni resultados)
+  const DETALLE = [
+    [/creaci[oó]n de(l)? (un |una )?(apero|implemento)/i, ' en el display, cargando sus dimensiones y configuración de trabajo'],
+    [/calibraci[oó]n.*(espaciamiento|pasadas|solap)/i, ' para eliminar solapes y faltantes'],
+    [/(calibraci[oó]n|configuraci[oó]n).*(tcm|receptor|antena|starfire|sf\d)/i, ' (compensación de terreno y posición del receptor)'],
+    [/(calibraci[oó]n|configuraci[oó]n).*(autotrac|piloto|guiado)/i, ' y verificación del seguimiento de línea en campo'],
+    [/(verificaci[oó]n|control|revisi[oó]n).*(se[ñn]al|rtk|correcci[oó]n|starfire)/i, ', controlando la calidad y estabilidad de la corrección'],
+    [/actualizaci[oó]n.*(software|firmware|versi[oó]n)/i, ' y verificación de la versión instalada'],
+    [/licencia/i, ' y comprobación de su funcionamiento en el display'],
+    [/(transferencia|carga|env[ií]o|descarga|sincronizaci[oó]n).*(lote|l[ií]mite|gu[ií]a|prescripci|archivo|dato|mapa)/i, s => /operations/i.test(s) ? '' : ' entre Operations Center y el display'],
+    [/(diagn[oó]stico|revisi[oó]n|lectura|verificaci[oó]n).*(c[oó]digo|dtc)/i, ' y análisis de la causa'],
+    [/(verificaci[oó]n|prueba|control|revisi[oó]n) de(l)? (funcionamiento|operaci[oó]n)/i, ' en campo junto al operario'],
+    [/capacitaci[oó]n al (operario|cliente|productor|maquinista)/i, ' para su correcta operación'],
+    [/(section control|corte por secci[oó]n|secciones)/i, ', verificando el corte y la superposición de secciones'],
+    [/(dosis|densidad|semilla)/i, ' según los parámetros indicados por el productor'],
+    [/(caudal|boquilla|presi[oó]n de trabajo|pulverizaci[oó]n)/i, ' y control de la aplicación'],
+    [/(rendimiento|humedad)/i, ' para el correcto registro de datos de cosecha'],
+    [/(jdlink|m[oó]dem|conectividad)/i, ' y verificación de la conexión con Operations Center'],
+    [/(reinicio|reset)/i, ' y comprobación posterior del sistema'],
+  ];
+  function detallar(lineas, modo) {
+    let out = lineas.map(l => {
+      const ok = / \((OK|pendiente)\)$/.exec(l), base = ok ? l.slice(0, ok.index) : l;
+      if (base.length > 110) return l;
+      for (const [re, suf] of DETALLE) if (re.test(base)) { const x = typeof suf === 'function' ? suf(base) : suf; return x && !base.toLowerCase().includes(x.trim().toLowerCase().slice(0, 18)) ? base + x + (ok ? ok[0] : '') : l; }
+      return l;
+    });
+    if (modo === 'tareas' && out.length) {
+      if (!/^(servicio|asistencia|visita|atenci[oó]n)/i.test(out[0])) out.unshift('Servicio de asistencia técnica remota');
+      if (out.length >= 3 && out.some(l => / \(OK\)$/.test(l)) && !out.some(l => /pendiente|operativ/i.test(l))) out.push('Equipo verificado y operativo al finalizar el servicio (OK)');
+    }
+    return out;
+  }
   const RESULTADO_OK = /\s*[,.]?\s*(y\s+)?(qued[oó]|anda|funciona|est[aá]|sali[oó])\s+(bien|ok|joya|perfecto|10|diez|funcionando|andando)\b\.?|\s*[,.]?\s*(todo\s+)?(ok|okey|okay)\s*\.?$/i;
   const VERBO_SUELTO = '(?:le\\s+)?(?:calibr|configur|actualic|actualiz|revis|verifiqu|verific|chequ|control|cambi|reemplac|reemplaz|cre|cargu|carg|borr|elimin|rese?te|reinici|ajust|regul|instal|activ|habilit|desactiv|prob|limpi|diagnostiqu|med|program|conect|emparej|descargu|transfer|asign|expliqu|capacit|ingres|desbloqu|sincronic|arm)(?:é|e|amos|ó|í|ar|er|ir)(?![\\wáéíóúñ])';
   const CORTE_VERBO = new RegExp('\\s*(?:,|;|\\by\\b)\\s+(?=' + VERBO_SUELTO + ')', 'i');
@@ -482,19 +522,20 @@ const MEJORA = (() => {
       return s ? mayus(s) + res : '';
     }).filter(Boolean);
   }
-  return { prolijo, pasos };
+  return { prolijo, pasos, detallar };
 })();
 
 /* ---------- Dictado → planilla ---------- */
 const MANT_LISTA = ['Regulación de válvulas', 'Reemplazo de damper', 'Control de reductores finales', 'Reemplazo de bomba de agua y termostatos', 'Control de hidrostático', 'Cambio de aceite y filtros de motor', 'Cambio de filtros de combustible', 'Cambio de filtro de aire', 'Cambio de aceite de transmisión e hidráulico', 'Control y reemplazo de refrigerante', 'Control de correas y tensores', 'Limpieza de radiadores', 'Actualización de software de controladores'];
 const DESTINOS = {
-  preorden: [{ k: 'falla', l: 'Falla (palabras del cliente)', modo: 'prolijo' }, { k: 'trabajos', l: 'Trabajos a presupuestar', modo: 'pasos' }, { k: 'condiciones', l: 'Condiciones / pruebas', modo: 'prolijo' }],
-  tareas: [{ k: 'tareas', l: 'Descripción de tarea', modo: 'filas' }, { k: 'diagnostico', l: 'Diagnóstico', modo: 'filas' }]
+  preorden: [{ k: 'trabajos', l: 'Trabajos a presupuestar', modo: 'pasos' }],
+  tareas: [{ k: 'tareas', l: 'Descripción de tarea', modo: 'filas' }]
 };
 let deshacer = null;
 function destinoActual() { const e = ed(), l = DESTINOS[vista]; return l.find(x => x.k === e.destino) || l[0]; }
 function renderDestino() {
   const d = destinoActual();
+  $('#destino').hidden = DESTINOS[vista].length < 2;
   $('#destino').innerHTML = '<span class="hint" style="width:100%;margin:0">¿Dónde va lo que dictás?</span>' + DESTINOS[vista].map(x => `<button type="button" data-dest="${x.k}" aria-pressed="${x.k === d.k}">${esc(x.l)}</button>`).join('');
   $('#dHorasBox').hidden = d.modo !== 'filas';
   $('#btnDeshacer').hidden = !(deshacer && deshacer.vista === vista);
@@ -510,10 +551,11 @@ function mejorarYPasar() {
     const t = MEJORA.prolijo(texto);
     e.d[dst.k] = [String(e.d[dst.k] || '').trim(), t].filter(Boolean).join(' ');
   } else if (dst.modo === 'pasos') {
-    const t = MEJORA.pasos(texto).join('\n');
+    const t = MEJORA.detallar(MEJORA.pasos(texto), 'trabajos').join('\n');
     e.d[dst.k] = [String(e.d[dst.k] || '').trim(), t].filter(Boolean).join('\n');
   } else {
-    const lineas = MEJORA.pasos(texto);
+    const previasHay = (e.d[dst.k] || []).some(r => String(r.texto || '').trim());
+    const lineas = MEJORA.detallar(MEJORA.pasos(texto), previasHay ? 'agregar' : 'tareas');
     const previas = (e.d[dst.k] || []).filter(r => String(r.texto || '').trim());
     const horas = $('#dHoras').value.trim();
     const nuevas = lineas.map((l, i) => ({ fecha: !previas.length && i === 0 ? (e.d.fechaIngreso || hoy()) : '', texto: l, horas: !previas.length && i === 0 && horas ? (/[a-z]/i.test(horas) ? horas : horas + ' hs') : '' }));
