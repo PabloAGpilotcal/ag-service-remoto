@@ -1,14 +1,14 @@
 /* Planillas de Servicio — app independiente (PWA). Datos locales, IA con clave propia. */
 (function () {
 'use strict';
-const VERSION = '2.8.0';
+const VERSION = '2.9.0';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 const toast = t => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 3200); };
-const confirmar = (titulo, texto) => new Promise(res => { $('#cfT').textContent = titulo; $('#cfX').textContent = texto; $('#mConf').hidden = false; $('#cfSi').onclick = () => { $('#mConf').hidden = true; res(true); }; $('#cfNo').onclick = () => { $('#mConf').hidden = true; res(false); }; });
+const confirmar = (titulo, texto, si, no) => new Promise(res => { $('#cfT').textContent = titulo; $('#cfX').textContent = texto; $('#cfSi').textContent = si || 'Sí'; $('#cfNo').textContent = no || 'Cancelar'; $('#mConf').hidden = false; $('#cfSi').onclick = () => { $('#mConf').hidden = true; res(true); }; $('#cfNo').onclick = () => { $('#mConf').hidden = true; res(false); }; });
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /* ---------- Almacenamiento local (IndexedDB, con respaldo en localStorage) ---------- */
@@ -156,7 +156,7 @@ const ESQ = {
       { k: 'mantenimientos', l: 'Mantenimientos preventivos recomendados', type: 'area', full: 1, sug: 1 } ] },
     { t: 'Página 2 · A completar por Servicio Técnico', f: [
       { k: 'trabajos', l: 'Trabajos a presupuestar', type: 'area', full: 1 }, { k: 'tecnicoTrabajo', l: 'Técnico' },
-      { k: 'horasPresupuesto', l: 'Horas totales a presupuestar' }, { k: 'repuestos', l: 'Repuestos a presupuestar', type: 'rep', full: 1, h: 'La disponibilidad por sucursal la completa el técnico que va.' } ] }
+      { k: 'horasPresupuesto', l: 'Horas totales a presupuestar', req: 1, num: 1 }, { k: 'repuestos', l: 'Repuestos a presupuestar', type: 'rep', full: 1, h: 'La disponibilidad por sucursal la completa el técnico que va.' } ] }
   ],
   tareas: [
     { t: 'Encabezado', f: [
@@ -297,7 +297,22 @@ function renderRevision() {
 function camposFaltantes() {
   const d = ed().d, out = [];
   ESQ[vista].forEach(s => s.f.forEach(f => { if (f.req && esVacio(d[f.k])) out.push(f.l || s.t); }));
+  if (vista === 'tareas' && !horasTotales(d)) out.push('Horas trabajadas');
   return out;
+}
+/* Alerta obligatoria de horas antes de guardar, descargar o enviar */
+function faltanHoras(e) { return e.tipo === 'preorden' ? !/\d/.test(String(e.d.horasPresupuesto || '')) : !horasTotales(e.d); }
+async function chequearHoras(e) {
+  if (!faltanHoras(e)) return true;
+  const pre = e.tipo === 'preorden';
+  const seguir = await confirmar('Faltan las horas',
+    pre ? 'No cargaste las horas totales a presupuestar. El coordinador las necesita para armar el presupuesto.'
+        : 'No cargaste las horas en las que se realizó el trabajo. Van en la columna "Horas" de la Descripción de tarea y se usan para facturar.',
+    'Seguir sin horas', 'Cargar las horas');
+  if (seguir) return true;
+  const campo = pre ? $('#f_horasPresupuesto') : (document.querySelector('[data-rows="tareas"] input[data-f="horas"]') || $('#dHoras'));
+  if (campo) { campo.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => campo.focus(), 350); campo.closest('.f, .r')?.classList.add('falta'); }
+  return false;
 }
 function renderInfo() {
   const e = ED[vista]; if (!e) return;
@@ -592,7 +607,7 @@ async function descargar(e) {
   try { await DOWN.save({ filename: nombreArchivo(e), data: blob }); toast('PDF descargado: ' + nombreArchivo(e)); return true; }
   catch (x) { if (x && x.code === 'declined') toast('Descarga cancelada.'); else if (x && x.code === 'rate_limited') toast('Esperá un momento y probá de nuevo.'); else toast('No se pudo descargar en esta vista.'); return false; }
 }
-$('#btnPDF').addEventListener('click', async () => { const e = ed(); await guardar(e, true); descargar(e); });
+$('#btnPDF').addEventListener('click', async () => { const e = ed(); if (!(await chequearHoras(e))) return; await guardar(e, true); descargar(e); });
 
 /* ---------- Guardar ---------- */
 function resumenDoc(e) {
@@ -632,7 +647,7 @@ async function upsertCliente(e) {
   body.actualizado = new Date().toISOString();
   await (c ? DB.collection('clientes').doc(c.id) : DB.collection('clientes').doc()).set(body).catch(() => {});
 }
-$('#btnGuardar').addEventListener('click', () => guardar(ed()));
+$('#btnGuardar').addEventListener('click', async () => { const e = ed(); if (!(await chequearHoras(e))) return; guardar(e); });
 function planillaVacia(e) {
   const base = nuevo(e.tipo).d;
   const limpio = d => JSON.stringify(Object.keys(d).sort().filter(k => !esVacio(d[k]) && !['fecha', 'fechaIngreso', 'fechaSalida', 'responsable', 'tecnicoTrabajo', 'tecnico'].includes(k)).map(k => [k, d[k]]));
@@ -675,7 +690,9 @@ function actualizarLinkWA() {
   $('#eTel').textContent = tel ? '' : 'Sin número cargado: WhatsApp te va a pedir elegir el chat.';
 }
 $('#btnEnviar').addEventListener('click', async () => {
-  const e = ed(), f = camposFaltantes();
+  const e = ed();
+  if (!(await chequearHoras(e))) return;
+  const f = camposFaltantes().filter(x => x !== 'Horas trabajadas' && x !== 'Horas totales a presupuestar');
   if (f.length && !(await confirmar('Faltan datos', 'Todavía falta: ' + f.join(', ') + '. ¿Querés enviarla igual?'))) return;
   await guardar(e, true);
   $('#eSuc').innerHTML = `<option value="">— Elegir sucursal —</option>` + COORDS.map(c => `<option value="${esc(c.codigo)}">${esc(c.codigo + ' · ' + c.sucursal)}</option>`).join('');
