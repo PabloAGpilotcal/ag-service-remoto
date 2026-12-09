@@ -1,6 +1,6 @@
 // AG SERVICE REMOTO — service worker
 // Subí CACHE_VERSION cada vez que cambies archivos para forzar la actualización.
-const CACHE_VERSION = 'ag-service-remoto-v16';
+const CACHE_VERSION = 'ag-service-remoto-v17';
 
 const APP_SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
